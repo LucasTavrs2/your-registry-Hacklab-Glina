@@ -1,0 +1,45 @@
+{
+  "descricao": "Menor de idade em Alvor sem representante legal.",
+  "caso": {
+    "caso_id": "CASO-F1",
+    "pais_estrutura": "ALV",
+    "data_referencia": "2026-11-28",
+    "posicao": {
+      "cotas": 1000,
+      "valor_cota": 10.0,
+      "data_aporte": "2026-03-28"
+    },
+    "beneficiario": {
+      "id": "BEN-CAIO",
+      "pais": "ALV",
+      "percentual": 40,
+      "idade": 15,
+      "representante_id": null
+    },
+    "documentos": [
+      "atestado_obito",
+      "documento_identidade",
+      "prova_facial"
+    ],
+    "confirmacoes": [
+      "GUARDIAO-OTAVIO",
+      "GUARDIAO-LIVIA"
+    ],
+    "revisao_analista": "pendente"
+  },
+  "parecer_esperado": {
+    "decisao": "pede_documentos",
+    "regras_aplicadas": [
+      {
+        "pais": "ALV",
+        "versao": "1.0"
+      }
+    ],
+    "pendencias": [
+      {
+        "tipo": "representante",
+        "regra": "ALV v1.0 item 7"
+      }
+    ]
+  }
+}

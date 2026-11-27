@@ -1,0 +1,45 @@
+{
+  "descricao": "Falta a prova facial exigida por Alvor.",
+  "caso": {
+    "caso_id": "CASO-F1",
+    "pais_estrutura": "ALV",
+    "data_referencia": "2026-11-28",
+    "posicao": {
+      "cotas": 1000,
+      "valor_cota": 10.0,
+      "data_aporte": "2026-03-28"
+    },
+    "beneficiario": {
+      "id": "BEN-MARINA",
+      "pais": "ALV",
+      "percentual": 60,
+      "idade": 34,
+      "representante_id": null
+    },
+    "documentos": [
+      "atestado_obito",
+      "documento_identidade"
+    ],
+    "confirmacoes": [
+      "GUARDIAO-OTAVIO",
+      "GUARDIAO-LIVIA"
+    ],
+    "revisao_analista": "pendente"
+  },
+  "parecer_esperado": {
+    "decisao": "pede_documentos",
+    "regras_aplicadas": [
+      {
+        "pais": "ALV",
+        "versao": "1.0"
+      }
+    ],
+    "pendencias": [
+      {
+        "tipo": "documento",
+        "item": "prova_facial",
+        "regra": "ALV v1.0 item 1"
+      }
+    ]
+  }
+}

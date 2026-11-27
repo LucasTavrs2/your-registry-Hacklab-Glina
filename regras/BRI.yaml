@@ -1,0 +1,50 @@
+# FICTICIO - regra inventada para o Hacklab Glina 2026, Desafio 6.
+# Nao descreve a lei de nenhum pais real.
+pais: BRI
+nome: Brisa
+versao: "1.0"
+vigencia_inicio: "2026-01-01"
+ficticio: true
+
+# item 1 - documentos exigidos
+documentos_exigidos:
+  - atestado_obito
+  - documento_identidade
+  - prova_facial
+  - comprovante_vinculo
+
+# item 2 - confirmacoes de pessoas de confianca (de um total de 3)
+confirmacoes_minimas: 2
+
+# item 3 - revisao de analista
+exige_revisao_analista: true
+
+# item 4 - prazo de contestacao
+prazo_contestacao_dias: 45
+
+# item 5 - recebimento: direto | indireto (indireto exige representante local)
+recebimento: indireto
+
+# item 6 - maioridade
+maioridade: 21
+
+# item 7 - beneficiario menor
+menor:
+  exige_representante: true
+  saidas_permitidas:
+    - portabilidade
+
+# item 8 - saidas para adulto
+saidas_adulto:
+  - portabilidade
+  - resgate
+
+# item 9 - penalidade de resgate, por meses desde o aporte.
+# So se aplica quando Brisa e o pais da estrutura. ate_meses: null = sem limite.
+penalidade_resgate:
+  - ate_meses: 12
+    taxa: 0.08
+  - ate_meses: 24
+    taxa: 0.03
+  - ate_meses: null
+    taxa: 0.0
