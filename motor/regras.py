@@ -1,4 +1,7 @@
-"""Leitura dos arquivos de regra por jurisdição (pasta regras/)."""
+"""Leitura dos arquivos de regra por jurisdição (pasta regras/).
+
+Loading of the rule files, one per jurisdiction (regras/ folder).
+"""
 from pathlib import Path
 
 import yaml
@@ -7,6 +10,8 @@ PASTA_PADRAO = Path(__file__).resolve().parent.parent / "regras"
 
 # Número do item de cada campo do arquivo de regra.
 # É o que permite ao parecer citar "ALV v1.0 item 1".
+# Item number of each field in the rule file.
+# This is what lets the opinion cite "ALV v1.0 item 1".
 ITENS = {
     "documentos_exigidos": 1,
     "confirmacoes_minimas": 2,
@@ -26,6 +31,10 @@ def carregar_regras(pasta=PASTA_PADRAO):
     """Lê todos os .yaml da pasta e devolve um dicionário {código do país: regra}.
 
     Um país novo entra só com um arquivo novo nesta pasta, sem mudar código.
+
+    Reads every .yaml in the folder and returns a dict {country code: rule}.
+
+    A new country is added with a new file in this folder, with no code change.
     """
     regras = {}
     for arquivo in sorted(Path(pasta).glob("*.yaml")):
@@ -39,10 +48,16 @@ def carregar_regras(pasta=PASTA_PADRAO):
 
 
 def identificar(regra):
-    """País e versão da regra, como aparecem em regras_aplicadas."""
+    """País e versão da regra, como aparecem em regras_aplicadas.
+
+    Country and version of the rule, as shown in regras_aplicadas.
+    """
     return {"pais": regra["pais"], "versao": regra["versao"]}
 
 
 def citar(regra, campo):
-    """Texto da citação de um item da regra, por exemplo 'ALV v1.0 item 1'."""
+    """Texto da citação de um item da regra, por exemplo 'ALV v1.0 item 1'.
+
+    Citation text for one item of the rule, for example 'ALV v1.0 item 1'.
+    """
     return f"{regra['pais']} v{regra['versao']} item {ITENS[campo]}"

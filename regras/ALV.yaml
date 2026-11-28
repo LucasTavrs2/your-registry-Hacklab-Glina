@@ -1,5 +1,7 @@
-# FICTICIO - regra inventada para o Hacklab Glina 2026, Desafio 6.
-# Nao descreve a lei de nenhum pais real.
+# FICTÍCIO - regra inventada para o Hacklab Glina 2026, Desafio 6.
+# Não descreve a lei de nenhum país real.
+# FICTIONAL - rule made up for Hacklab Glina 2026, Challenge 6.
+# It does not describe the law of any real country.
 pais: ALV
 nome: Alvor
 versao: "1.0"
@@ -7,39 +9,49 @@ vigencia_inicio: "2026-01-01"
 ficticio: true
 
 # item 1 - documentos exigidos
+# item 1 - required documents
 documentos_exigidos:
   - atestado_obito
   - documento_identidade
   - prova_facial
 
-# item 2 - confirmacoes de pessoas de confianca (de um total de 3)
+# item 2 - confirmações de pessoas de confiança (de um total de 3)
+# item 2 - confirmations from trusted people (out of 3)
 confirmacoes_minimas: 2
 
-# item 3 - revisao de analista
+# item 3 - revisão de analista
+# item 3 - analyst review
 exige_revisao_analista: false
 
-# item 4 - prazo de contestacao
+# item 4 - prazo de contestação, em dias
+# item 4 - dispute period, in days
 prazo_contestacao_dias: 30
 
 # item 5 - recebimento: direto | indireto (indireto exige representante local)
+# item 5 - receipt: direto (direct) | indireto (indirect, needs a local representative)
 recebimento: direto
 
 # item 6 - maioridade
+# item 6 - age of majority
 maioridade: 18
 
-# item 7 - beneficiario menor
+# item 7 - beneficiário menor
+# item 7 - underage beneficiary
 menor:
   exige_representante: true
   saidas_permitidas:
     - portabilidade
 
-# item 8 - saidas para adulto
+# item 8 - saídas para adulto
+# item 8 - exits for adults
 saidas_adulto:
   - portabilidade
   - resgate
 
 # item 9 - penalidade de resgate, por meses desde o aporte.
-# Vale a faixa do pais da estrutura. ate_meses: null = sem limite.
+# Vale a faixa do país da estrutura. ate_meses: null = sem limite.
+# item 9 - redemption penalty, by months since the deposit.
+# The structure country's bracket applies. ate_meses: null = no upper limit.
 penalidade_resgate:
   - ate_meses: 12
     taxa: 0.05

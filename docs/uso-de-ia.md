@@ -17,7 +17,7 @@ time revisou, entendeu e é responsável por tudo o que está no repositório.
 | Regras fictícias | Redação das regras de Alvor e Brisa e da regra de conflito | Revisou os números e aprovou |
 | Famílias e casos de teste | Criação das duas famílias e dos pareceres esperados | Revisou e aprovou |
 | Documentação inicial | Rascunho do README, de `docs/limites.md` e deste arquivo | Revisou e ajustou |
-| Motor de regras (28/11) | Código inicial de `motor/` e de `tests/test_casos.py`, a partir do contrato e das regras já definidos | Revisou o código, rodou os testes e segue evoluindo o motor |
+| Motor de regras (28/11) | Código inicial de `motor/` e de `tests/`, incluindo a regra de conflito entre países, a partir do contrato e das regras já definidos. Comentários em português e inglês | Revisou o código, rodou os testes e segue evoluindo o motor |
 
 ## Onde a IA não decide
 

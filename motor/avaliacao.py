@@ -2,7 +2,13 @@
 
 Função pura: não acessa banco, não lê o relógio e não altera o caso recebido.
 Quem muda o estado do pedido é o núcleo, a partir da decisão devolvida aqui.
+
+Evaluation of a request: receives the case and returns the opinion.
+
+Pure function: no database access, no clock reads, and the case is never
+changed. The core changes the request state, based on the decision returned here.
 """
+from motor.conflito import combinar_regras
 from motor.regras import citar, identificar
 
 APROVA = "aprova"
@@ -11,15 +17,22 @@ PEDE_DOCUMENTOS = "pede_documentos"
 
 
 def avaliar(caso, regras):
-    """Aplica a regra da jurisdição ao caso e devolve o parecer.
+    """Aplica as regras das jurisdições ao caso e devolve o parecer.
 
     caso: dicionário no formato do contrato (ver casos/README.md).
     regras: dicionário devolvido por motor.carregar_regras().
+
+    Applies the jurisdiction rules to the case and returns the opinion.
+
+    caso: dict in the contract format (see casos/README.md).
+    regras: dict returned by motor.carregar_regras().
     """
     beneficiario = caso["beneficiario"]
     pais_estrutura = caso["pais_estrutura"]
     pais_beneficiario = beneficiario["pais"]
 
+    # País da estrutura sem regra é erro de configuração, não um caso de negócio.
+    # A structure country with no rule is a configuration error, not a business case.
     if pais_estrutura not in regras:
         raise ValueError(f"País da estrutura sem regra cadastrada: {pais_estrutura}")
     regra_estrutura = regras[pais_estrutura]
@@ -37,6 +50,7 @@ def avaliar(caso, regras):
     justificativa = parecer["justificativa"]
 
     # País do beneficiário sem arquivo de regra: nega, sem tentar adivinhar.
+    # Beneficiary country with no rule file: deny, with no guessing.
     if pais_beneficiario not in regras:
         parecer["decisao"] = NEGA
         justificativa.append({
@@ -45,21 +59,26 @@ def avaliar(caso, regras):
         })
         return parecer
 
-    regra = _regra_efetiva(regra_estrutura, regras[pais_beneficiario])
+    # Em países diferentes vale a exigência mais restritiva, item por item.
+    # Across different countries the stricter requirement applies, item by item.
+    efetiva = combinar_regras(regra_estrutura, regras[pais_beneficiario])
+    parecer["regras_aplicadas"] = [identificar(regra) for regra in efetiva["aplicaveis"]]
 
     # Item 1: documentos exigidos.
+    # Item 1: required documents.
     entregues = set(caso["documentos"])
-    for documento in regra["documentos_exigidos"]:
+    for documento, origem in efetiva["documentos"]:
         if documento not in entregues:
-            ref = citar(regra, "documentos_exigidos")
+            ref = citar(origem, "documentos_exigidos")
             pendencias.append({"tipo": "documento", "item": documento, "regra": ref})
             justificativa.append({"regra": ref, "texto": f"Falta o documento exigido: {documento}."})
 
     # Item 2: confirmações de pessoas de confiança distintas.
+    # Item 2: confirmations from distinct trusted people.
+    minimo, origem = efetiva["confirmacoes_minimas"]
     distintas = len(set(caso["confirmacoes"]))
-    minimo = regra["confirmacoes_minimas"]
     if distintas < minimo:
-        ref = citar(regra, "confirmacoes_minimas")
+        ref = citar(origem, "confirmacoes_minimas")
         pendencias.append({"tipo": "confirmacoes", "regra": ref})
         justificativa.append({
             "regra": ref,
@@ -67,9 +86,11 @@ def avaliar(caso, regras):
         })
 
     # Item 3: revisão de analista.
+    # Item 3: analyst review.
     negado = False
-    if regra["exige_revisao_analista"]:
-        ref = citar(regra, "exige_revisao_analista")
+    exige_analista, origem = efetiva["exige_revisao_analista"]
+    if exige_analista:
+        ref = citar(origem, "exige_revisao_analista")
         revisao = caso["revisao_analista"]
         if revisao == "reprovada":
             negado = True
@@ -79,35 +100,45 @@ def avaliar(caso, regras):
             justificativa.append({"regra": ref, "texto": "Falta a revisão de um analista."})
 
     # Itens 5 a 8: quem recebe, e quais saídas são permitidas.
-    menor = beneficiario["idade"] < regra["maioridade"]
+    # Items 5 to 8: who receives, and which exits are allowed.
+    maioridade, origem_maioridade = efetiva["maioridade"]
+    menor = beneficiario["idade"] < maioridade
     tem_representante = bool(beneficiario.get("representante_id"))
     if menor:
         recebimento = "representante_legal"
-        saidas = list(regra["menor"]["saidas_permitidas"])
-        if regra["menor"]["exige_representante"] and not tem_representante:
-            ref = citar(regra, "menor")
+        saidas = list(efetiva["menor_saidas"])
+        justificativa.append({
+            "regra": citar(origem_maioridade, "maioridade"),
+            "texto": f"A maioridade aplicável é de {maioridade} anos; o beneficiário é menor de idade.",
+        })
+        exige_representante, origem = efetiva["menor_exige_representante"]
+        if exige_representante and not tem_representante:
+            ref = citar(origem, "menor")
             pendencias.append({"tipo": "representante", "regra": ref})
             justificativa.append({
                 "regra": ref,
                 "texto": "Beneficiário menor de idade precisa de um representante legal cadastrado.",
             })
     else:
-        recebimento = regra["recebimento"]
-        saidas = list(regra["saidas_adulto"])
+        recebimento, origem = efetiva["recebimento"]
+        saidas = list(efetiva["saidas_adulto"])
         if recebimento == "indireto" and not tem_representante:
-            ref = citar(regra, "recebimento")
+            ref = citar(origem, "recebimento")
             pendencias.append({"tipo": "representante", "regra": ref})
             justificativa.append({
                 "regra": ref,
                 "texto": "O recebimento é indireto e exige um representante local cadastrado.",
             })
 
+    prazo, origem_prazo = efetiva["prazo_contestacao_dias"]
     parecer["exigencias"] = {
-        "prazo_contestacao_dias": regra["prazo_contestacao_dias"],
+        "prazo_contestacao_dias": prazo,
         "recebimento": recebimento,
         "saidas_permitidas": saidas,
     }
 
+    # Prioridade da decisão: nega, depois pede documentos, depois aprova.
+    # Decision priority: deny, then ask for documents, then approve.
     if negado:
         parecer["decisao"] = NEGA
     elif pendencias:
@@ -115,23 +146,11 @@ def avaliar(caso, regras):
     else:
         parecer["decisao"] = APROVA
         justificativa.append({
-            "regra": citar(regra, "documentos_exigidos"),
+            "regra": citar(regra_estrutura, "documentos_exigidos"),
             "texto": "Todos os documentos exigidos foram apresentados.",
         })
         justificativa.append({
-            "regra": citar(regra, "prazo_contestacao_dias"),
-            "texto": f"O prazo de contestação é de {regra['prazo_contestacao_dias']} dias.",
+            "regra": citar(origem_prazo, "prazo_contestacao_dias"),
+            "texto": f"O prazo de contestação é de {prazo} dias.",
         })
     return parecer
-
-
-def _regra_efetiva(regra_estrutura, regra_beneficiario):
-    """Regra que vale para o pedido.
-
-    Quando a estrutura e o beneficiário estão no mesmo país, é a regra desse país.
-    Em países diferentes, vale a exigência mais restritiva, item por item
-    (docs/regras.md). Essa combinação é a próxima tarefa do motor.
-    """
-    if regra_estrutura["pais"] == regra_beneficiario["pais"]:
-        return regra_estrutura
-    raise NotImplementedError("Conflito entre países ainda não implementado.")
