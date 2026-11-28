@@ -2,6 +2,8 @@
 
 > Todos os dados, pessoas, países e regras deste projeto são FICTÍCIOS.
 
+English version: [README.en.md](README.en.md)
+
 ## O que é
 
 Um cartório digital de registros para uma estrutura de investimento fictícia.
