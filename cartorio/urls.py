@@ -24,4 +24,10 @@ urlpatterns = [
     path("caso/<str:codigo>/", views.caso, name="caso"),
     path("caso/<str:codigo>/pedido/<int:pedido_id>/iniciar/", views.pedido_iniciar, name="pedido_iniciar"),
     path("caixa-de-saida/", views.caixa_saida, name="caixa_saida"),
+    # RF3: verificação do beneficiário, com documentos simulados.
+    # RF3: beneficiary verification, with simulated documents.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/verificacao/", views.verificacao, name="verificacao"),
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/documento/", views.documento_enviar, name="documento_enviar"),
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/concluir/", views.verificacao_concluir,
+         name="verificacao_concluir"),
 ]

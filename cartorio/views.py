@@ -26,6 +26,7 @@ from cartorio.pedidos import (
     vinculos,
 )
 from cartorio.permissoes import papel_exigido
+from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
 
 # Quantas linhas de beneficiário o formulário mostra.
 # How many beneficiary rows the form shows.
@@ -322,7 +323,7 @@ AVISO_NAO_LOCALIZADO = (
 # What the person answering for the request reads in each state.
 PROXIMO_PASSO = {
     estados.EVENTO_COMUNICADO: "O primeiro passo é provar a sua identidade. Comece quando se sentir à vontade.",
-    estados.EM_VERIFICACAO: "A prova de identidade foi iniciada. O próximo passo é o envio dos documentos.",
+    estados.EM_VERIFICACAO: "Agora envie os documentos pedidos e faça a prova facial. Tudo aqui é simulado.",
     estados.AGUARDANDO_CONFIRMACOES: "Recebemos os documentos. Agora as pessoas de confiança precisam confirmar o evento.",
     estados.EM_PARECER: "O pedido está sendo analisado conforme as regras.",
     estados.PRAZO_CONTESTACAO: "O pedido foi aprovado e está no prazo em que pode ser contestado.",
@@ -417,7 +418,12 @@ def caso(request, codigo):
             "pedido": pedido,
             "responde": responde,
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
+            "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
             "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            "documentos": pedido.documentos.all(),
+            # O percentual só aparece para o beneficiário depois da prova de identidade.
+            # The percentage is only shown to the beneficiary after the identity check.
+            "mostrar_percentual": da_equipe or identidade_provada(pedido),
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
@@ -484,3 +490,74 @@ def recebi_aviso(request):
             return redirect("caso", codigo=registro.codigo)
         erro = AVISO_NAO_LOCALIZADO
     return render(request, "cartorio/recebi_aviso.html", {"codigo": codigo, "erro": erro})
+
+
+# ---------------------------------------------------------------------------
+# RF3: verificação do beneficiário, com documentos e prova facial simulados.
+# RF3: beneficiary verification, with simulated documents and face check.
+# ---------------------------------------------------------------------------
+
+def _pedido_do_responsavel(request, codigo, pedido_id):
+    """Pedido da página, se quem entrou responde por ele. Senão, "não encontrado".
+
+    The page's request, if the signed-in user answers for it. Otherwise, "not found".
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("caso", "beneficiario"),
+                               pk=pedido_id, caso__codigo=codigo.upper())
+    if estados.RESPONSAVEL not in vinculos(pedido, request.user):
+        raise Http404("Pedido não encontrado.")
+    return pedido
+
+
+@login_required
+def verificacao(request, codigo, pedido_id):
+    """Lista os documentos que o pedido precisa e o que já foi enviado.
+
+    Lists the documents the request needs and what was already submitted.
+    """
+    pedido = _pedido_do_responsavel(request, codigo, pedido_id)
+    documentos = documentos_exigidos(pedido)
+    enviados = sum(1 for item in documentos if item["enviado"])
+    contexto = {
+        "caso": pedido.caso,
+        "pedido": pedido,
+        "documentos": documentos,
+        "em_verificacao": pedido.estado == estados.EM_VERIFICACAO,
+        "enviados": enviados,
+        "faltam": len(documentos) - enviados,
+    }
+    return render(request, "cartorio/verificacao.html", contexto)
+
+
+@require_POST
+@login_required
+def documento_enviar(request, codigo, pedido_id):
+    """Registra um documento simulado e volta para a verificação.
+
+    Records one simulated document and goes back to the verification page.
+    """
+    pedido = _pedido_do_responsavel(request, codigo, pedido_id)
+    try:
+        enviar_documento(pedido, request.POST.get("tipo", ""), request.user)
+    except CondicaoNaoAtendida:
+        # Pedido fora da verificação ou documento que a regra não pede: nada é gravado.
+        # Request outside verification or a document the rule does not ask for: nothing is stored.
+        pass
+    return redirect("verificacao", codigo=pedido.caso.codigo, pedido_id=pedido.pk)
+
+
+@require_POST
+@login_required
+def verificacao_concluir(request, codigo, pedido_id):
+    """Transição 3: conclui o envio e volta para a página do caso.
+
+    Transition 3: finishes the submission and goes back to the case page.
+    """
+    pedido = _pedido_do_responsavel(request, codigo, pedido_id)
+    try:
+        concluir_envio(pedido, request.user)
+    except (CondicaoNaoAtendida, estados.TransicaoInvalida):
+        # Nenhum documento enviado, ou o pedido já saiu da verificação.
+        # No document submitted, or the request already left verification.
+        return redirect("verificacao", codigo=pedido.caso.codigo, pedido_id=pedido.pk)
+    return redirect("caso", codigo=pedido.caso.codigo)

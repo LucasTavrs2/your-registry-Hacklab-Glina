@@ -8,6 +8,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from cartorio import estados
+from cartorio.documentos import nome_do_documento
 from cartorio.paises import nome_do_pais
 
 
@@ -347,3 +348,36 @@ class Mensagem(RegistroImutavel):
 
     def __str__(self):
         return f"{self.get_tipo_display()} para {self.nome_destinatario} ({self.caso.codigo})"
+
+
+class DocumentoEnviado(RegistroImutavel):
+    """Documento simulado apresentado em um pedido (RF3).
+
+    Guarda só o tipo, quem apresentou e quando. Nenhum arquivo é recebido.
+    Cada tipo entra uma única vez por pedido.
+
+    Simulated document presented in a request (RF3).
+
+    It keeps only the type, who presented it and when. No file is received.
+    Each type is recorded only once per request.
+    """
+
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="documentos")
+    # Mesmo código usado nos arquivos de regra, como "atestado_obito".
+    # Same code used in the rule files, such as "atestado_obito".
+    tipo = models.CharField(max_length=40)
+    enviado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    enviado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["pedido", "tipo"], name="um_documento_de_cada_tipo_por_pedido"),
+        ]
+
+    @property
+    def nome(self):
+        return nome_do_documento(self.tipo)
+
+    def __str__(self):
+        return f"{self.nome} de {self.pedido.beneficiario.nome}"

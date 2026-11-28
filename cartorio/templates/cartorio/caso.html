@@ -64,6 +64,21 @@
         {% endif %}
         {% if cartao.responde %}
           <p>{{ cartao.proximo_passo }}</p>
+          {% if cartao.mostrar_percentual and not da_equipe %}
+            <p>
+              Parte indicada para {{ cartao.pedido.beneficiario.nome }}:
+              <strong>{{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}%</strong> do investimento.
+            </p>
+          {% endif %}
+        {% endif %}
+        {% if cartao.documentos %}
+          <p>
+            Documentos apresentados:
+            {% for documento in cartao.documentos %}{{ documento.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+          </p>
+        {% endif %}
+        {% if cartao.pode_enviar %}
+          <span><a class="botao" href="{% url 'verificacao' caso.codigo cartao.pedido.pk %}">Enviar documentos</a></span>
         {% endif %}
         {% if cartao.pode_iniciar %}
           <form method="post" action="{% url 'pedido_iniciar' caso.codigo cartao.pedido.pk %}">
