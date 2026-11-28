@@ -1,0 +1,42 @@
+{# Trecho reutilizado: mostra os dados de uma versão do cadastro. #}
+{# Reused snippet: shows the data of one registration version. #}
+<div class="rolagem">
+  <table>
+    <thead>
+      <tr>
+        <th>Beneficiário</th>
+        <th>País</th>
+        <th>Nascimento</th>
+        <th>Percentual</th>
+        <th>Observação</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in versao.beneficiarios.all %}
+        <tr>
+          <td>{{ b.nome }}</td>
+          <td>{{ b.nome_pais }}</td>
+          <td>{{ b.data_nascimento|date:"d/m/Y" }}</td>
+          <td>{{ b.percentual|floatformat:"-2" }}%</td>
+          <td>
+            {% if b.representante %}
+              Representante: {{ b.representante.get_full_name }}
+            {% elif b.usuario %}
+              Tem perfil de acesso
+            {% else %}
+              Sem perfil de acesso
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p>
+  <strong>Pessoas de confiança:</strong>
+  {% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+</p>
+{% if versao.instrucoes %}
+  <p><strong>Instruções:</strong> {{ versao.instrucoes }}</p>
+{% endif %}

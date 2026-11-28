@@ -1,7 +1,7 @@
 {% extends "cartorio/base.html" %}
 
-{# Painel do perfil que entrou. As ações de cada papel entram aqui nas próximas tarefas. #}
-{# Dashboard of the signed-in profile. Each role's actions are added here in the next tasks. #}
+{# Painel do perfil que entrou. As ações de cada papel entram aqui. #}
+{# Dashboard of the signed-in profile. Each role's actions are added here. #}
 
 {% block titulo %}Painel · Cartório Digital{% endblock %}
 
@@ -11,4 +11,9 @@
     Você entrou como <strong>{{ user.get_full_name }}</strong>,
     no papel de <strong>{{ user.get_papel_display }}</strong>.
   </p>
+
+  {% if user.papel == "titular" %}
+    <h2>O que você pode fazer</h2>
+    <p><a class="botao" href="{% url 'cadastro' %}">Ver meu cadastro de beneficiários</a></p>
+  {% endif %}
 {% endblock %}

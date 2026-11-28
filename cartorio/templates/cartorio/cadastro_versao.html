@@ -1,0 +1,26 @@
+{% extends "cartorio/base.html" %}
+
+{# RF1: uma versão do cadastro, só para leitura. Versões nunca são editadas. #}
+{# RF1: one registration version, read-only. Versions are never edited. #}
+
+{% block titulo %}Versão {{ versao.numero }} · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Versão {{ versao.numero }} do cadastro</h1>
+  <p class="lead">
+    Criada em {{ versao.criada_em|date:"d/m/Y H:i" }}.
+    {% if versao.numero == vigente.numero %}
+      Esta é a versão vigente.
+    {% else %}
+      Esta versão foi substituída e não vale mais. A vigente é a versão {{ vigente.numero }}.
+    {% endif %}
+  </p>
+  {% if versao.motivo %}
+    <p><strong>Motivo:</strong> {{ versao.motivo }}</p>
+  {% endif %}
+
+  <h2>Beneficiários desta versão</h2>
+  {% include "cartorio/_versao.html" with versao=versao %}
+
+  <p><a class="botao secundario" href="{% url 'cadastro' %}">Voltar ao cadastro</a></p>
+{% endblock %}

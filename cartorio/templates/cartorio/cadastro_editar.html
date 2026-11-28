@@ -1,0 +1,117 @@
+{% extends "cartorio/base.html" %}
+
+{# RF1: formulário de alteração do cadastro. Salvar sempre cria uma versão nova. #}
+{# RF1: registration change form. Saving always creates a new version. #}
+
+{% block titulo %}Alterar cadastro · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Alterar cadastro de beneficiários</h1>
+  <p class="lead">
+    Ao salvar, o sistema cria a versão
+    {% if vigente %}{{ vigente.numero|add:1 }}{% else %}1{% endif %}.
+    A versão atual não é apagada: ela fica no histórico.
+  </p>
+
+  {% if erros %}
+    <div class="erros" role="alert">
+      <strong>Não foi possível salvar.</strong>
+      <ul>
+        {% for erro in erros %}<li>{{ erro }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+
+    <h2>Beneficiários</h2>
+    <p class="ajuda">Os percentuais precisam somar 100%. Deixe em branco as linhas que não for usar.</p>
+    <div class="rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>País</th>
+            <th>Nascimento</th>
+            <th>Percentual</th>
+            <th>Perfil de acesso</th>
+            <th>Representante</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for linha in linhas %}
+            <tr>
+              <td>
+                <input type="text" name="nome_{{ linha.indice }}" value="{{ linha.nome }}"
+                       aria-label="Nome do beneficiário {{ linha.numero }}">
+              </td>
+              <td>
+                <select name="pais_{{ linha.indice }}" aria-label="País do beneficiário {{ linha.numero }}">
+                  <option value="">Escolha</option>
+                  {% for codigo, nome in paises %}
+                    <option value="{{ codigo }}"{% if linha.pais == codigo %} selected{% endif %}>{{ nome }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <input type="date" name="nascimento_{{ linha.indice }}" value="{{ linha.nascimento }}"
+                       aria-label="Nascimento do beneficiário {{ linha.numero }}">
+              </td>
+              <td>
+                <input type="text" inputmode="decimal" name="percentual_{{ linha.indice }}"
+                       value="{{ linha.percentual }}" aria-label="Percentual do beneficiário {{ linha.numero }}">
+              </td>
+              <td>
+                <select name="usuario_{{ linha.indice }}" aria-label="Perfil de acesso do beneficiário {{ linha.numero }}">
+                  <option value="">Nenhum</option>
+                  {% for opcao in opcoes_usuario %}
+                    <option value="{{ opcao.id }}"{% if linha.usuario == opcao.id %} selected{% endif %}>{{ opcao.nome }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <select name="representante_{{ linha.indice }}" aria-label="Representante do beneficiário {{ linha.numero }}">
+                  <option value="">Nenhum</option>
+                  {% for opcao in opcoes_representante %}
+                    <option value="{{ opcao.id }}"{% if linha.representante == opcao.id %} selected{% endif %}>{{ opcao.nome }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Pessoas de confiança</h2>
+    <p class="ajuda">
+      São três pessoas diferentes. Duas delas precisam confirmar o evento antes de qualquer análise.
+      Um beneficiário não pode ser pessoa de confiança.
+    </p>
+    <div class="campos">
+      {% for item in confianca %}
+        <div>
+          <label for="confianca_{{ item.indice }}">Pessoa de confiança {{ item.numero }}</label>
+          <select id="confianca_{{ item.indice }}" name="confianca_{{ item.indice }}">
+            <option value="">Escolha</option>
+            {% for opcao in opcoes_confianca %}
+              <option value="{{ opcao.id }}"{% if item.valor == opcao.id %} selected{% endif %}>{{ opcao.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endfor %}
+    </div>
+
+    <label for="instrucoes">Instruções para a estrutura (opcional)</label>
+    <textarea id="instrucoes" name="instrucoes" rows="3">{{ instrucoes }}</textarea>
+
+    <label for="motivo">Motivo desta alteração (opcional)</label>
+    <input type="text" id="motivo" name="motivo" value="{{ motivo }}" maxlength="200">
+
+    <div class="acoes">
+      <button type="submit">Salvar como nova versão</button>
+      <a class="botao secundario" href="{% url 'cadastro' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

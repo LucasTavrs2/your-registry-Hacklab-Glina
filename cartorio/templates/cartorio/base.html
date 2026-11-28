@@ -18,6 +18,8 @@
       --destaque: #1f5c4d;
       --aviso-fundo: #fdf3d7;
       --aviso-texto: #6b4e00;
+      --erro-fundo: #fde8e6;
+      --erro-texto: #8a1c12;
     }
     * { box-sizing: border-box; }
     body {
@@ -50,7 +52,9 @@
     main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 48px; }
     h1 { font-size: 28px; margin: 0 0 8px; }
     h2 { font-size: 18px; margin: 32px 0 12px; }
+    a { color: var(--destaque); }
     .lead { color: var(--texto-suave); max-width: 70ch; margin: 0; }
+    .ajuda { color: var(--texto-suave); font-size: 14px; margin: 0 0 12px; }
     .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
     .cartao {
       display: flex;
@@ -64,7 +68,8 @@
     }
     .cartao p { margin: 0; flex: 1; font-size: 14px; color: var(--texto-suave); }
     .papel { font-size: 13px; font-weight: 600; color: var(--destaque); }
-    button {
+    button, a.botao {
+      display: inline-block;
       padding: 8px 14px;
       border: 1px solid var(--destaque);
       border-radius: 8px;
@@ -72,10 +77,49 @@
       color: #ffffff;
       font: inherit;
       font-size: 14px;
+      text-decoration: none;
       cursor: pointer;
     }
-    button.secundario { background: transparent; color: var(--destaque); }
-    button:focus-visible, a:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+    button.secundario, a.botao.secundario { background: transparent; color: var(--destaque); }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid #8ab4f8;
+      outline-offset: 2px;
+    }
+    /* Tabelas e formulários. */
+    /* Tables and forms. */
+    .rolagem { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--cartao);
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borda); vertical-align: top; }
+    th { font-size: 13px; color: var(--texto-suave); }
+    tr:last-child td { border-bottom: 0; }
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--borda);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--texto);
+    }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
+    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .acoes { display: flex; gap: 12px; margin-top: 24px; }
+    .erros {
+      margin: 16px 0;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--erro-fundo);
+      color: var(--erro-texto);
+    }
+    .erros ul { margin: 6px 0 0; padding-left: 20px; }
     footer {
       padding: 20px 24px;
       border-top: 1px solid var(--borda);
@@ -91,7 +135,7 @@
     <span class="selo">Dados fictícios</span>
     {% if user.is_authenticated %}
       <div class="sessao">
-        <span>{{ user.get_full_name }} · {{ user.get_papel_display }}</span>
+        <a href="{% url 'painel' %}">{{ user.get_full_name }} · {{ user.get_papel_display }}</a>
         <form method="post" action="{% url 'sair' %}">
           {% csrf_token %}
           <button type="submit" class="secundario">Trocar de perfil</button>
