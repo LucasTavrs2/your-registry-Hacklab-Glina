@@ -7,10 +7,11 @@ import pytest
 from cartorio.models import Usuario
 
 
-def test_existem_os_seis_papeis():
+def test_existem_os_sete_papeis():
     assert set(Usuario.Papel.values) == {
         "titular",
         "beneficiario",
+        "representante",
         "pessoa_confianca",
         "assessor",
         "analista",

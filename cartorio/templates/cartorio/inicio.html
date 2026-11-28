@@ -1,0 +1,31 @@
+{% extends "cartorio/base.html" %}
+
+{# Página inicial: o avaliador escolhe um perfil fictício e entra sem senha. #}
+{# Home page: the evaluator picks a fictional profile and signs in with no password. #}
+
+{% block conteudo %}
+  <h1>Escolha um perfil para testar</h1>
+  <p class="lead">
+    Não é preciso criar conta nem senha. Cada perfil abaixo é uma pessoa fictícia
+    com um papel diferente no cartório. Você pode trocar de perfil a qualquer momento.
+  </p>
+
+  {% for grupo in grupos %}
+    <section>
+      <h2>{{ grupo.nome }}</h2>
+      <div class="cartoes">
+        {% for perfil in grupo.perfis %}
+          <form class="cartao" method="post" action="{% url 'entrar_como' perfil.usuario.username %}">
+            {% csrf_token %}
+            <strong>{{ perfil.usuario.get_full_name }}</strong>
+            <span class="papel">{{ perfil.usuario.get_papel_display }}</span>
+            <p>{{ perfil.descricao }}</p>
+            <button type="submit">Entrar como {{ perfil.usuario.first_name }}</button>
+          </form>
+        {% endfor %}
+      </div>
+    </section>
+  {% empty %}
+    <p>Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>
+  {% endfor %}
+{% endblock %}

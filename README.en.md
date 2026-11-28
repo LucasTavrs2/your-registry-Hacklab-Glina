@@ -23,7 +23,34 @@ what still depends on people and on legal procedure.
 
 ## How to run
 
-To be filled in as the code is written, from November 28.
+Requirements: Python 3.13 and PostgreSQL.
+
+1. Create the virtual environment and install the dependencies:
+
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+On Linux or macOS, activate with `source .venv/bin/activate`.
+
+2. Create a PostgreSQL database named `cartorio`.
+3. Copy `.env.example` to `.env` and adjust `DATABASE_URL`.
+4. Prepare the database and the fictional profiles:
+
+```
+python manage.py migrate
+python manage.py criar_demo
+```
+
+5. Start the server:
+
+```
+python manage.py runserver
+```
+
+Open http://127.0.0.1:8000/ and pick a profile. No account or password is needed.
 
 ## Tests
 

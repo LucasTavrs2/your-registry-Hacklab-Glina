@@ -1,0 +1,110 @@
+{# Estrutura comum de todas as páginas: cabeçalho, conteúdo e rodapé. #}
+{# Common layout of every page: header, content and footer. #}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Cartório Digital{% endblock %}</title>
+  <style>
+    /* Cores e medidas usadas no site inteiro. */
+    /* Colors and sizes used across the whole site. */
+    :root {
+      --fundo: #f6f4ef;
+      --cartao: #ffffff;
+      --texto: #1f2933;
+      --texto-suave: #5b6770;
+      --borda: #d9d4c8;
+      --destaque: #1f5c4d;
+      --aviso-fundo: #fdf3d7;
+      --aviso-texto: #6b4e00;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--texto);
+      background: var(--fundo);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--cartao);
+      border-bottom: 1px solid var(--borda);
+    }
+    header a.marca { font-weight: 700; font-size: 18px; color: var(--texto); text-decoration: none; }
+    .selo {
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      background: var(--aviso-fundo);
+      color: var(--aviso-texto);
+    }
+    .sessao { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .sessao form { margin: 0; }
+    main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 48px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 32px 0 12px; }
+    .lead { color: var(--texto-suave); max-width: 70ch; margin: 0; }
+    .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .cartao {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      padding: 16px;
+      background: var(--cartao);
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+    }
+    .cartao p { margin: 0; flex: 1; font-size: 14px; color: var(--texto-suave); }
+    .papel { font-size: 13px; font-weight: 600; color: var(--destaque); }
+    button {
+      padding: 8px 14px;
+      border: 1px solid var(--destaque);
+      border-radius: 8px;
+      background: var(--destaque);
+      color: #ffffff;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.secundario { background: transparent; color: var(--destaque); }
+    button:focus-visible, a:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+    footer {
+      padding: 20px 24px;
+      border-top: 1px solid var(--borda);
+      font-size: 13px;
+      color: var(--texto-suave);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="marca" href="{% url 'inicio' %}">Cartório Digital</a>
+    <span class="selo">Dados fictícios</span>
+    {% if user.is_authenticated %}
+      <div class="sessao">
+        <span>{{ user.get_full_name }} · {{ user.get_papel_display }}</span>
+        <form method="post" action="{% url 'sair' %}">
+          {% csrf_token %}
+          <button type="submit" class="secundario">Trocar de perfil</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+  <main>
+    {% block conteudo %}{% endblock %}
+  </main>
+  <footer>
+    Protótipo do Hacklab Glina 2026, Desafio 6. Pessoas, países e regras são fictícios.
+    O software organiza o processo e não substitui a lei.
+  </footer>
+</body>
+</html>

@@ -114,6 +114,10 @@ TIME_ZONE = 'America/Sao_Paulo'
 # Custom user model, with each person's role in the registry.
 AUTH_USER_MODEL = "cartorio.Usuario"
 
+# Quem não entrou é mandado para a página de escolha de perfis.
+# Anyone not signed in is sent to the profile picker page.
+LOGIN_URL = "inicio"
+
 USE_I18N = True
 
 USE_TZ = True

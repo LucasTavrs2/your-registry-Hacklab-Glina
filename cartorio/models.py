@@ -21,6 +21,7 @@ class Usuario(AbstractUser):
     class Papel(models.TextChoices):
         TITULAR = "titular", "Titular"
         BENEFICIARIO = "beneficiario", "Beneficiário"
+        REPRESENTANTE = "representante", "Representante legal"
         PESSOA_CONFIANCA = "pessoa_confianca", "Pessoa de confiança"
         ASSESSOR = "assessor", "Assessor"
         ANALISTA = "analista", "Analista"

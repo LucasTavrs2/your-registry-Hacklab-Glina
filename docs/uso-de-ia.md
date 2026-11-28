@@ -20,6 +20,7 @@ time revisou, entendeu e é responsável por tudo o que está no repositório.
 | Motor de regras (28/11) | Código inicial de `motor/` e de `tests/`, incluindo a regra de conflito entre países, a partir do contrato e das regras já definidos. Comentários em português e inglês | Revisou o código, rodou os testes e segue evoluindo o motor |
 
 | Base do projeto Django (28/11) | Orientação da configuração (`config/settings.py`), modelo de usuário com papéis e primeiros testes | Rodou os comandos, aplicou as alterações, revisou e testou |
+| Perfis de demonstração (28/11) | Código dos perfis fictícios, do comando `criar_demo`, da página inicial com "Entrar como" e dos testes | Rodou, revisou e testou no navegador |
 | README em inglês (28/11) | Tradução do README | Revisou |
 
 ## Onde a IA não decide

@@ -23,12 +23,43 @@ continua dependendo de pessoas e de processo jurídico.
 
 ## Como rodar
 
-Será preenchido com o código, a partir de 28/11.
+Requisitos: Python 3.13 e PostgreSQL.
+
+1. Crie o ambiente virtual e instale as dependências:
+
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+No Linux ou macOS, a ativação é `source .venv/bin/activate`.
+
+2. Crie um banco PostgreSQL chamado `cartorio`.
+3. Copie `.env.example` para `.env` e ajuste a `DATABASE_URL`.
+4. Prepare o banco e os perfis fictícios:
+
+```
+python manage.py migrate
+python manage.py criar_demo
+```
+
+5. Suba o servidor:
+
+```
+python manage.py runserver
+```
+
+Abra http://127.0.0.1:8000/ e escolha um perfil. Não é preciso criar conta nem senha.
 
 ## Testes
 
-Será preenchido com o código, a partir de 28/11. Os casos de teste do motor já
-estão em [`casos/`](casos/README.md).
+```
+pytest -v
+```
+
+Os testes cobrem o motor de regras, com os casos de [`casos/`](casos/README.md),
+e o núcleo do cartório.
 
 ## Regras e famílias de teste
 

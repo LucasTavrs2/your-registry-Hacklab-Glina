@@ -1,0 +1,14 @@
+{% extends "cartorio/base.html" %}
+
+{# Painel do perfil que entrou. As ações de cada papel entram aqui nas próximas tarefas. #}
+{# Dashboard of the signed-in profile. Each role's actions are added here in the next tasks. #}
+
+{% block titulo %}Painel · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Olá, {{ user.first_name }}</h1>
+  <p class="lead">
+    Você entrou como <strong>{{ user.get_full_name }}</strong>,
+    no papel de <strong>{{ user.get_papel_display }}</strong>.
+  </p>
+{% endblock %}
