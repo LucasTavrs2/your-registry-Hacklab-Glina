@@ -5,6 +5,7 @@ Models of the Digital Registry core.
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from cartorio import estados
 from cartorio.paises import nome_do_pais
 
 
@@ -170,3 +171,126 @@ class PessoaConfianca(RegistroImutavel):
 
     def __str__(self):
         return self.usuario.get_full_name()
+
+
+class Caso(models.Model):
+    """Caso de sucessão aberto quando o evento é comunicado.
+
+    Guarda o que é comum a todos os beneficiários: quem comunicou, a versão do
+    cadastro que valia naquele momento e o cancelamento. O andamento fica em
+    cada Pedido.
+
+    Succession case opened when the event is reported.
+
+    It keeps what is common to every beneficiary: who reported it, the
+    registration version in force at that moment and the cancellation. The
+    progress lives in each Pedido.
+    """
+
+    titular = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="casos")
+    # A versão fica congelada: alterar o cadastro depois não muda o caso.
+    # The version is frozen: changing the registration later does not change the case.
+    versao = models.ForeignKey(VersaoCadastro, on_delete=models.PROTECT, related_name="casos")
+    comunicado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    comunicado_em = models.DateTimeField(auto_now_add=True)
+    cancelado_em = models.DateTimeField(null=True, blank=True)
+    cancelado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    motivo_cancelamento = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [
+            # O banco garante um só caso em aberto por titular, mesmo com dois cliques ao mesmo tempo.
+            # The database guarantees a single open case per holder, even with two clicks at once.
+            models.UniqueConstraint(
+                fields=["titular"],
+                condition=models.Q(cancelado_em__isnull=True),
+                name="um_caso_aberto_por_titular",
+            ),
+        ]
+
+    @property
+    def codigo(self):
+        return f"CASO-{self.pk:04d}"
+
+    def __str__(self):
+        return f"{self.codigo} de {self.titular.get_full_name()}"
+
+
+class Pedido(models.Model):
+    """Pedido de um beneficiário dentro de um caso. É aqui que vive o estado.
+
+    Há um pedido por beneficiário, e um não trava o outro. O estado só muda por
+    cartorio/pedidos.py, que confere a tabela de cartorio/estados.py.
+
+    One beneficiary's request inside a case. This is where the state lives.
+
+    There is one request per beneficiary, and one does not block another. The
+    state only changes through cartorio/pedidos.py, which checks the table in
+    cartorio/estados.py.
+    """
+
+    caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="pedidos")
+    beneficiario = models.ForeignKey(Beneficiario, on_delete=models.PROTECT, related_name="pedidos")
+    estado = models.CharField(max_length=30, choices=estados.ESTADOS)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["caso", "beneficiario"], name="um_pedido_por_beneficiario"),
+        ]
+
+    @property
+    def finalizado(self):
+        return self.estado in estados.ESTADOS_FINAIS
+
+    def __str__(self):
+        return f"Pedido de {self.beneficiario.nome} no {self.caso.codigo}: {self.get_estado_display()}"
+
+
+class RegistroTransicao(RegistroImutavel):
+    """Histórico do pedido: uma linha para cada transição que aconteceu.
+
+    Nunca é editado nem apagado. Autor em branco significa que foi o sistema.
+
+    Request history: one row for each transition that happened.
+
+    It is never edited or deleted. A blank author means the system did it.
+    """
+
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="transicoes")
+    # Número da linha na tabela de transições (1 a 14).
+    # Row number in the transition table (1 to 14).
+    numero = models.PositiveSmallIntegerField()
+    de = models.CharField(max_length=30, blank=True)
+    para = models.CharField(max_length=30)
+    acao = models.CharField(max_length=30)
+    autor = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    detalhe = models.TextField(blank=True)
+    ocorrida_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    @property
+    def nome_de(self):
+        return estados.nome_do_estado(self.de)
+
+    @property
+    def nome_para(self):
+        return estados.nome_do_estado(self.para)
+
+    @property
+    def nome_acao(self):
+        return dict(estados.ACOES).get(self.acao, self.acao)
+
+    @property
+    def nome_autor(self):
+        return self.autor.get_full_name() if self.autor else "Sistema"
+
+    def __str__(self):
+        return f"{self.nome_de} -> {self.nome_para} ({self.nome_acao})"
