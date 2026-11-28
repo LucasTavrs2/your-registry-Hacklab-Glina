@@ -120,6 +120,28 @@
       color: var(--erro-texto);
     }
     .erros ul { margin: 6px 0 0; padding-left: 20px; }
+    /* Avisos, casos e estados dos pedidos. */
+    /* Notices, cases and request states. */
+    .pilha { display: grid; gap: 16px; }
+    .mensagem .selo, .mensagem a.botao { align-self: flex-start; }
+    .mensagem .corpo p { margin: 0 0 10px; font-size: 15px; color: var(--texto); }
+    .estado {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #e3efe9;
+      color: var(--destaque);
+    }
+    .dados { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+    .dados dt { color: var(--texto-suave); }
+    .dados dd { margin: 0; }
+    .lista { margin: 0 0 12px; padding-left: 20px; max-width: 70ch; }
+    summary { cursor: pointer; font-size: 14px; color: var(--destaque); }
+    details table { margin-top: 10px; }
+    .campo-curto { max-width: 280px; }
+    .marcar { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; max-width: 70ch; }
     footer {
       padding: 20px 24px;
       border-top: 1px solid var(--borda);

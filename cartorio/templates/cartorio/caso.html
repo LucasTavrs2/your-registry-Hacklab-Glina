@@ -1,0 +1,116 @@
+{% extends "cartorio/base.html" %}
+
+{# Página do caso. A equipe vê tudo; o beneficiário vê só o próprio pedido. #}
+{# Case page. Staff see everything; a beneficiary sees only their own request. #}
+
+{% block titulo %}Caso {{ caso.codigo }} · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  {% if da_equipe %}
+    <h1>Caso {{ caso.codigo }}</h1>
+    <p class="lead">
+      Falecimento de {{ caso.titular.get_full_name }} comunicado em
+      {{ caso.comunicado_em|date:"d/m/Y H:i" }}. A informação ainda depende de confirmação.
+    </p>
+
+    <h2>Dados do caso</h2>
+    <dl class="dados">
+      <dt>Titular</dt>
+      <dd>{{ caso.titular.get_full_name }}</dd>
+      <dt>Comunicado por</dt>
+      <dd>{{ caso.comunicado_por.get_full_name }} ({{ caso.comunicado_por.get_papel_display }})</dd>
+      <dt>Relato</dt>
+      <dd>{{ caso.relato|default:"Não informado" }}</dd>
+      <dt>Cadastro usado</dt>
+      <dd>Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado</dd>
+      <dt>Instruções do titular</dt>
+      <dd>{{ caso.versao.instrucoes|default:"Nenhuma" }}</dd>
+      <dt>Situação</dt>
+      <dd>
+        {% if caso.cancelado_em %}
+          Cancelado em {{ caso.cancelado_em|date:"d/m/Y H:i" }}: {{ caso.motivo_cancelamento }}
+        {% else %}
+          Em aberto
+        {% endif %}
+      </dd>
+    </dl>
+
+    <h2>Pedidos dos beneficiários</h2>
+  {% else %}
+    <h1>Seu aviso</h1>
+    <p class="lead">
+      Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu.
+      Se for verdade, sentimos muito. Essa informação ainda vai ser confirmada,
+      e você não precisa decidir nada agora.
+    </p>
+    <p class="ajuda">Código do caso: <strong>{{ caso.codigo }}</strong></p>
+
+    <h2>Seu pedido</h2>
+  {% endif %}
+
+  <div class="pilha">
+    {% for cartao in cartoes %}
+      <section class="cartao">
+        <strong>{{ cartao.pedido.beneficiario.nome }}</strong>
+        <span><span class="estado">{{ cartao.pedido.get_estado_display }}</span></span>
+        {% if da_equipe %}
+          <p>
+            {{ cartao.pedido.beneficiario.nome_pais }} ·
+            {{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}%
+            {% if cartao.pedido.beneficiario.representante %}
+              · Representante: {{ cartao.pedido.beneficiario.representante.get_full_name }}
+            {% endif %}
+          </p>
+        {% endif %}
+        {% if cartao.responde %}
+          <p>{{ cartao.proximo_passo }}</p>
+        {% endif %}
+        {% if cartao.pode_iniciar %}
+          <form method="post" action="{% url 'pedido_iniciar' caso.codigo cartao.pedido.pk %}">
+            {% csrf_token %}
+            <button type="submit">Começar a prova de identidade</button>
+          </form>
+        {% endif %}
+        <details>
+          <summary>Histórico do pedido</summary>
+          <div class="rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Quando</th>
+                  <th>De</th>
+                  <th>Para</th>
+                  <th>Ação</th>
+                  <th>Quem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for registro in cartao.historico %}
+                  <tr>
+                    <td>{{ registro.ocorrida_em|date:"d/m/Y H:i" }}</td>
+                    <td>{{ registro.nome_de }}</td>
+                    <td>{{ registro.nome_para }}</td>
+                    <td>{{ registro.nome_acao }}</td>
+                    <td>{{ registro.nome_autor }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    {% endfor %}
+  </div>
+
+  {% if da_equipe %}
+    <h2>Mensagens deste caso</h2>
+    <div class="pilha">
+      {% for mensagem in mensagens %}
+        {% include "cartorio/_mensagem.html" %}
+      {% endfor %}
+    </div>
+    <p><a href="{% url 'casos' %}">Voltar para a lista de casos</a></p>
+  {% else %}
+    <p><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+  {% endif %}
+{% endblock %}

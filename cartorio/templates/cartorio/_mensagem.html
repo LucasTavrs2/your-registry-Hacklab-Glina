@@ -1,0 +1,14 @@
+{# Trecho reutilizado: uma mensagem da caixa de saída simulada. #}
+{# Reused snippet: one message from the simulated outbox. #}
+<article class="cartao mensagem">
+  <span class="selo">SIMULADO: esta mensagem não foi enviada de verdade</span>
+  <strong>{{ mensagem.assunto }}</strong>
+  <span class="papel">
+    Para {{ mensagem.nome_destinatario }}{% if not mensagem.destinatario %} (sem perfil de acesso; contato pelo assessor){% endif %}
+    · {{ mensagem.criada_em|date:"d/m/Y H:i" }} · {{ mensagem.caso.codigo }}
+  </span>
+  <div class="corpo">{{ mensagem.corpo|linebreaks }}</div>
+  {% if mostrar_link %}
+    <a class="botao" href="{% url 'recebi_aviso' %}?codigo={{ mensagem.caso.codigo }}">Abrir o link do aviso</a>
+  {% endif %}
+</article>

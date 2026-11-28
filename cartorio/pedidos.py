@@ -20,12 +20,16 @@ Conditions that depend on data from other tasks (the two confirmations, the
 contestation deadline, the exits allowed by the opinion) arrive with those
 tasks, calling the functions in this file.
 """
+import unicodedata
+
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from cartorio import estados
 from cartorio.cadastro import versao_vigente
+from cartorio.mensagens import registrar_avisos
 from cartorio.models import Caso, Pedido, RegistroTransicao, Usuario
 
 
@@ -106,17 +110,19 @@ def _registrar(pedido, linha, autor, detalhe=""):
 
 
 @transaction.atomic
-def abrir_caso(titular, comunicado_por):
+def abrir_caso(titular, comunicado_por, relato=""):
     """Transição 1: comunica o evento e cria um pedido para cada beneficiário.
 
     Exige titular com cadastro ativo e sem outro caso em aberto. Quem comunica
     é o assessor ou um beneficiário do cadastro (ou o representante dele).
+    Na mesma operação, grava o aviso de cada beneficiário na caixa de saída.
 
     Transition 1: reports the event and creates one request per beneficiary.
 
     It requires a holder with an active registration and no other open case.
     The event is reported by the advisor or by a beneficiary of the
-    registration (or their representative).
+    registration (or their representative). In the same operation, it stores
+    each beneficiary's notice in the outbox.
     """
     # Trava a linha do titular: o cadastro não muda e ninguém abre outro caso no meio.
     # Locks the holder's row: the registration does not change and nobody opens another case meanwhile.
@@ -132,11 +138,62 @@ def abrir_caso(titular, comunicado_por):
     if Caso.objects.filter(titular=titular, cancelado_em__isnull=True).exists():
         raise CondicaoNaoAtendida("Já existe um caso aberto para este titular.")
 
-    caso = Caso.objects.create(titular=titular, versao=versao, comunicado_por=comunicado_por)
+    caso = Caso.objects.create(
+        titular=titular, versao=versao, comunicado_por=comunicado_por, relato=relato.strip())
     for beneficiario in versao.beneficiarios.all():
         pedido = Pedido.objects.create(caso=caso, beneficiario=beneficiario, estado=linha.para)
         _registrar(pedido, linha, comunicado_por)
+    registrar_avisos(caso)
     return caso
+
+
+def titulares_sem_caso_aberto():
+    """Titulares com cadastro e sem caso em aberto: a lista que o assessor vê.
+
+    Holders with a registration and no open case: the list the advisor sees.
+    """
+    com_caso_aberto = Caso.objects.filter(cancelado_em__isnull=True).values("titular_id")
+    return (
+        Usuario.objects.filter(papel=Usuario.Papel.TITULAR, versoes_cadastro__isnull=False)
+        .exclude(pk__in=com_caso_aberto)
+        .distinct()
+        .order_by("first_name", "last_name")
+    )
+
+
+def _sem_acentos(texto):
+    decomposto = unicodedata.normalize("NFKD", texto)
+    limpo = "".join(letra for letra in decomposto if not unicodedata.combining(letra))
+    return " ".join(limpo.casefold().split())
+
+
+def localizar_titular(nome, autor):
+    """Acha o titular pelo nome, mas só entre os que indicaram o autor no cadastro vigente.
+
+    Beneficiário e representante não veem lista de titulares: digitam o nome.
+    Assim, quem não sabia que foi indicado não descobre isso por esta tela.
+    Devolve None se não houver exatamente um titular que combine.
+
+    Finds the holder by name, but only among those who named the author in
+    their current registration.
+
+    Beneficiaries and representatives see no list of holders: they type the
+    name. This way, someone who did not know they were named cannot find it
+    out from this screen. Returns None unless exactly one holder matches.
+    """
+    procurado = _sem_acentos(nome)
+    if not procurado:
+        return None
+    achados = []
+    for titular in Usuario.objects.filter(papel=Usuario.Papel.TITULAR):
+        if _sem_acentos(titular.get_full_name()) != procurado:
+            continue
+        versao = versao_vigente(titular)
+        if versao is None:
+            continue
+        if versao.beneficiarios.filter(Q(usuario=autor) | Q(representante=autor)).exists():
+            achados.append(titular)
+    return achados[0] if len(achados) == 1 else None
 
 
 def _aplicar(pedido, acao, autor, detalhe):

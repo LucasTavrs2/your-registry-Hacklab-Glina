@@ -16,4 +16,12 @@ urlpatterns = [
     path("cadastro/", views.cadastro, name="cadastro"),
     path("cadastro/alterar/", views.cadastro_editar, name="cadastro_editar"),
     path("cadastro/versao/<int:numero>/", views.cadastro_versao, name="cadastro_versao"),
+    # RF2: comunicação do evento, casos e caixa de saída simulada.
+    # RF2: event report, cases and simulated outbox.
+    path("comunicar/", views.comunicar_evento, name="comunicar_evento"),
+    path("recebi-um-aviso/", views.recebi_aviso, name="recebi_aviso"),
+    path("casos/", views.casos, name="casos"),
+    path("caso/<str:codigo>/", views.caso, name="caso"),
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/iniciar/", views.pedido_iniciar, name="pedido_iniciar"),
+    path("caixa-de-saida/", views.caixa_saida, name="caixa_saida"),
 ]

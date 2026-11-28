@@ -7,19 +7,37 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from cartorio import estados
 from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
 from cartorio.demo import GRUPOS, PERFIS_DEMO
-from cartorio.models import Usuario, VersaoCadastro
+from cartorio.models import Caso, Mensagem, Pedido, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
+from cartorio.pedidos import (
+    CondicaoNaoAtendida,
+    abrir_caso,
+    executar,
+    localizar_titular,
+    titulares_sem_caso_aberto,
+    vinculos,
+)
 from cartorio.permissoes import papel_exigido
 
 # Quantas linhas de beneficiário o formulário mostra.
 # How many beneficiary rows the form shows.
 LINHAS_BENEFICIARIOS = 5
+
+# Papéis da equipe da estrutura de investimento, que acompanham todos os casos.
+# Roles of the investment structure staff, who follow every case.
+EQUIPE = ("assessor", "analista", "auditor")
+
+# Quem pode comunicar um evento pela tela.
+# Who can report an event from the screen.
+COMUNICANTES = ("assessor", "beneficiario", "representante")
 
 
 def inicio(request):
@@ -78,11 +96,16 @@ def sair(request):
 
 @login_required
 def painel(request):
-    """Painel do perfil que entrou. As ações de cada papel entram aqui.
+    """Painel do perfil que entrou: os avisos recebidos e as ações do papel.
 
-    Dashboard of the signed-in profile. Each role's actions will live here.
+    Dashboard of the signed-in profile: the notices received and the role's actions.
     """
-    return render(request, "cartorio/painel.html")
+    contexto = {
+        "avisos": Mensagem.objects.filter(destinatario=request.user).select_related("caso"),
+        "da_equipe": request.user.papel in EQUIPE,
+        "pode_comunicar": request.user.papel in COMUNICANTES,
+    }
+    return render(request, "cartorio/painel.html", contexto)
 
 
 # ---------------------------------------------------------------------------
@@ -274,3 +297,190 @@ def _perfil(valor, papel):
     if not valor.isdigit():
         return None
     return Usuario.objects.filter(pk=int(valor), papel=papel).first()
+
+
+# ---------------------------------------------------------------------------
+# RF2: comunicação do evento, caixa de saída simulada e "Recebi um aviso".
+# RF2: event report, simulated outbox and the "Recebi um aviso" page.
+# ---------------------------------------------------------------------------
+
+# A mesma frase para todo motivo de recusa: a tela não revela se o titular
+# existe nem se a pessoa foi indicada por ele.
+# The same sentence for every refusal reason: the screen does not reveal
+# whether the holder exists or whether the person was named by them.
+TITULAR_NAO_LOCALIZADO = (
+    "Não encontramos um cadastro em que você possa comunicar este evento. "
+    "Confira o nome completo ou procure o assessor."
+)
+
+AVISO_NAO_LOCALIZADO = (
+    "Não encontramos um aviso com este código para o seu perfil. "
+    "Confira o código ou fale com o assessor."
+)
+
+# O que a pessoa responsável pelo pedido lê em cada estado.
+# What the person answering for the request reads in each state.
+PROXIMO_PASSO = {
+    estados.EVENTO_COMUNICADO: "O primeiro passo é provar a sua identidade. Comece quando se sentir à vontade.",
+    estados.EM_VERIFICACAO: "A prova de identidade foi iniciada. O próximo passo é o envio dos documentos.",
+    estados.AGUARDANDO_CONFIRMACOES: "Recebemos os documentos. Agora as pessoas de confiança precisam confirmar o evento.",
+    estados.EM_PARECER: "O pedido está sendo analisado conforme as regras.",
+    estados.PRAZO_CONTESTACAO: "O pedido foi aprovado e está no prazo em que pode ser contestado.",
+    estados.REVISAO_HUMANA: "O pedido foi contestado e está em revisão por uma pessoa da equipe.",
+    estados.AGUARDANDO_ESCOLHA: "O pedido está liberado. Falta escolher entre portabilidade e resgate.",
+    estados.EXECUTADO: "O pedido foi concluído.",
+    estados.ENCERRADO: "O pedido foi encerrado.",
+}
+
+
+@papel_exigido(*COMUNICANTES)
+def comunicar_evento(request):
+    """Abre o caso de um titular (transição 1).
+
+    O assessor escolhe o titular em uma lista. Beneficiário e representante
+    digitam o nome completo, e a tela nunca mostra quem os indicou.
+
+    Opens a holder's case (transition 1).
+
+    The advisor picks the holder from a list. Beneficiaries and representatives
+    type the full name, and the screen never shows who named them.
+    """
+    eh_assessor = request.user.papel == Usuario.Papel.ASSESSOR
+    erro = ""
+    nome = ""
+    relato = ""
+
+    if request.method == "POST":
+        nome = request.POST.get("nome", "").strip()
+        relato = request.POST.get("relato", "").strip()
+        if eh_assessor:
+            escolhido = request.POST.get("titular", "")
+            titular = titulares_sem_caso_aberto().filter(pk=escolhido).first() if escolhido.isdigit() else None
+        else:
+            titular = localizar_titular(nome, request.user)
+
+        if request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        elif titular is None:
+            erro = "Escolha o titular." if eh_assessor else TITULAR_NAO_LOCALIZADO
+        else:
+            try:
+                aberto = abrir_caso(titular, comunicado_por=request.user, relato=relato)
+                return redirect("caso", codigo=aberto.codigo)
+            except CondicaoNaoAtendida as recusa:
+                erro = str(recusa)
+            except PermissionDenied:
+                erro = TITULAR_NAO_LOCALIZADO
+
+    contexto = {
+        "eh_assessor": eh_assessor,
+        "titulares": titulares_sem_caso_aberto() if eh_assessor else [],
+        "erro": erro,
+        "nome": nome,
+        "relato": relato,
+    }
+    return render(request, "cartorio/comunicar.html", contexto)
+
+
+@papel_exigido(*EQUIPE)
+def casos(request):
+    """Lista de todos os casos, para a equipe da estrutura.
+
+    List of every case, for the structure's staff.
+    """
+    lista = Caso.objects.select_related("titular", "comunicado_por").prefetch_related("pedidos__beneficiario")
+    return render(request, "cartorio/casos.html", {"casos": lista})
+
+
+@login_required
+def caso(request, codigo):
+    """Página do caso. A equipe vê tudo; o beneficiário vê só o próprio pedido.
+
+    Quem não tem vínculo com o caso recebe "não encontrado", para a página não
+    confirmar que o caso existe.
+
+    Case page. Staff see everything; a beneficiary sees only their own request.
+
+    Anyone with no link to the case gets "not found", so the page does not
+    confirm that the case exists.
+    """
+    registro = get_object_or_404(Caso.objects.select_related("titular", "versao", "comunicado_por"),
+                                 codigo=codigo.upper())
+    da_equipe = request.user.papel in EQUIPE
+
+    cartoes = []
+    for pedido in registro.pedidos.select_related("beneficiario"):
+        responde = estados.RESPONSAVEL in vinculos(pedido, request.user)
+        if not (da_equipe or responde):
+            continue
+        cartoes.append({
+            "pedido": pedido,
+            "responde": responde,
+            "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
+            "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            "historico": pedido.transicoes.select_related("autor"),
+        })
+    if not cartoes:
+        raise Http404("Caso não encontrado.")
+
+    contexto = {
+        "caso": registro,
+        "cartoes": cartoes,
+        "da_equipe": da_equipe,
+        "mensagens": registro.mensagens.all() if da_equipe else [],
+    }
+    return render(request, "cartorio/caso.html", contexto)
+
+
+@require_POST
+@login_required
+def pedido_iniciar(request, codigo, pedido_id):
+    """Transição 2: o responsável começa a prova de identidade do pedido.
+
+    Transition 2: the person answering for the request starts its identity check.
+    """
+    pedido = get_object_or_404(Pedido, pk=pedido_id, caso__codigo=codigo.upper())
+    try:
+        executar(pedido, estados.INICIAR_VERIFICACAO, request.user)
+    except PermissionDenied:
+        raise Http404("Pedido não encontrado.")
+    except estados.TransicaoInvalida:
+        # Dois cliques no botão: o pedido já saiu deste estado, e a página só é recarregada.
+        # Double click on the button: the request already left this state, so the page just reloads.
+        pass
+    return redirect("caso", codigo=codigo.upper())
+
+
+@papel_exigido(*EQUIPE)
+def caixa_saida(request):
+    """Caixa de saída simulada: tudo o que o sistema teria enviado.
+
+    Simulated outbox: everything the system would have sent.
+    """
+    mensagens = Mensagem.objects.select_related("caso", "destinatario")
+    return render(request, "cartorio/caixa_saida.html", {"mensagens": mensagens})
+
+
+def recebi_aviso(request):
+    """Página "Recebi um aviso": explica o que está acontecendo e recebe o código.
+
+    A explicação é aberta. Para seguir com o código, a pessoa precisa ter
+    entrado com o próprio perfil e responder por um pedido daquele caso.
+
+    The "Recebi um aviso" page: explains what is going on and takes the code.
+
+    The explanation is open. To go on with the code, the person must be signed
+    in with their own profile and answer for a request in that case.
+    """
+    codigo = (request.POST.get("codigo") or request.GET.get("codigo") or "").strip().upper()
+    erro = ""
+    if codigo and not request.user.is_authenticated:
+        erro = "Para continuar, entre com o seu perfil na página inicial e volte a esta página."
+    elif codigo:
+        registro = Caso.objects.filter(codigo=codigo).first()
+        if registro is not None and any(
+            estados.RESPONSAVEL in vinculos(pedido, request.user) for pedido in registro.pedidos.all()
+        ):
+            return redirect("caso", codigo=registro.codigo)
+        erro = AVISO_NAO_LOCALIZADO
+    return render(request, "cartorio/recebi_aviso.html", {"codigo": codigo, "erro": erro})

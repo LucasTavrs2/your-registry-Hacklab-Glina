@@ -1,0 +1,23 @@
+{% extends "cartorio/base.html" %}
+
+{# RF2: caixa de saída simulada, com tudo o que o sistema teria enviado. #}
+{# RF2: simulated outbox, with everything the system would have sent. #}
+
+{% block titulo %}Caixa de saída · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Caixa de saída simulada</h1>
+  <p class="lead">
+    Nenhuma mensagem sai do sistema. Aqui fica o registro do que seria enviado
+    por e-mail ou celular, e cada pessoa vê os próprios avisos no painel dela.
+  </p>
+
+  <h2>Mensagens</h2>
+  <div class="pilha">
+    {% for mensagem in mensagens %}
+      {% include "cartorio/_mensagem.html" %}
+    {% empty %}
+      <p>Nenhuma mensagem registrada. Elas aparecem quando um evento é comunicado.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

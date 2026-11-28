@@ -95,10 +95,6 @@ disputes and does not certify that a document is authentic.
 - [W3C Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-model-2.0/)
 - Software dependencies: see `requirements.txt`.
 
-## Use of AI
-
-See [docs/uso-de-ia.md](docs/uso-de-ia.md) (in Portuguese).
-
 ## What was prepared before November 28
 
 Before the hackathon started, the team prepared only planning, data and

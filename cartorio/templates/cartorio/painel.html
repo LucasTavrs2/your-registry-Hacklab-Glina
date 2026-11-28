@@ -1,7 +1,7 @@
 {% extends "cartorio/base.html" %}
 
-{# Painel do perfil que entrou. As ações de cada papel entram aqui. #}
-{# Dashboard of the signed-in profile. Each role's actions are added here. #}
+{# Painel do perfil que entrou: avisos recebidos e ações do papel. #}
+{# Dashboard of the signed-in profile: notices received and the role's actions. #}
 
 {% block titulo %}Painel · Cartório Digital{% endblock %}
 
@@ -12,8 +12,30 @@
     no papel de <strong>{{ user.get_papel_display }}</strong>.
   </p>
 
+  {% if avisos %}
+    <h2>Avisos que você recebeu</h2>
+    <div class="pilha">
+      {% for mensagem in avisos %}
+        {% include "cartorio/_mensagem.html" with mostrar_link=True %}
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <h2>O que você pode fazer</h2>
   {% if user.papel == "titular" %}
-    <h2>O que você pode fazer</h2>
     <p><a class="botao" href="{% url 'cadastro' %}">Ver meu cadastro de beneficiários</a></p>
+  {% endif %}
+  {% if da_equipe %}
+    <p><a class="botao" href="{% url 'casos' %}">Acompanhar os casos</a></p>
+    <p><a class="botao secundario" href="{% url 'caixa_saida' %}">Ver a caixa de saída simulada</a></p>
+  {% endif %}
+  {% if pode_comunicar %}
+    <p><a class="botao secundario" href="{% url 'comunicar_evento' %}">Comunicar um falecimento</a></p>
+  {% endif %}
+  {% if user.papel == "beneficiario" or user.papel == "representante" %}
+    <p><a class="botao secundario" href="{% url 'recebi_aviso' %}">Recebi um aviso com um código</a></p>
+  {% endif %}
+  {% if user.papel == "pessoa_confianca" %}
+    <p>Quando um evento for comunicado, o pedido de confirmação aparece aqui.</p>
   {% endif %}
 {% endblock %}

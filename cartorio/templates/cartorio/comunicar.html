@@ -1,0 +1,54 @@
+{% extends "cartorio/base.html" %}
+
+{# RF2: comunicação do evento. O assessor escolhe o titular; os demais digitam o nome. #}
+{# RF2: event report. The advisor picks the holder; everyone else types the name. #}
+
+{% block titulo %}Comunicar um falecimento · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Comunicar um falecimento</h1>
+  <p class="lead">
+    Ao comunicar, você abre um caso. Os beneficiários são avisados, e a
+    informação ainda precisa ser confirmada por duas pessoas de confiança do
+    titular antes de qualquer decisão.
+  </p>
+
+  {% if erro %}
+    <div class="erros" role="alert">{{ erro }}</div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+
+    {% if eh_assessor %}
+      <label for="titular">Titular que faleceu</label>
+      <select id="titular" name="titular" class="campo-curto" required>
+        <option value="">Escolha</option>
+        {% for titular in titulares %}
+          <option value="{{ titular.pk }}">{{ titular.get_full_name }}</option>
+        {% endfor %}
+      </select>
+      <p class="ajuda">A lista mostra os titulares com cadastro de beneficiários e sem caso em aberto.</p>
+    {% else %}
+      <label for="nome">Nome completo de quem faleceu</label>
+      <input type="text" id="nome" name="nome" class="campo-curto" value="{{ nome }}" autocomplete="off" required>
+      <p class="ajuda">Escreva o nome e o sobrenome, como no documento da pessoa.</p>
+    {% endif %}
+
+    <label for="relato">Como você soube (opcional)</label>
+    <textarea id="relato" name="relato" rows="3">{{ relato }}</textarea>
+
+    <label class="marcar">
+      <input type="checkbox" name="ciente" value="sim" required>
+      <span>
+        Declaro que esta informação é verdadeira até onde eu sei. Entendo que ela
+        fica registrada com o meu nome e que o caso é cancelado se o evento não for confirmado.
+      </span>
+    </label>
+
+    <div class="acoes">
+      <button type="submit">Comunicar e abrir o caso</button>
+      <a class="botao secundario" href="{% url 'painel' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

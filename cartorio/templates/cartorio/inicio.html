@@ -9,6 +9,10 @@
     Não é preciso criar conta nem senha. Cada perfil abaixo é uma pessoa fictícia
     com um papel diferente no cartório. Você pode trocar de perfil a qualquer momento.
   </p>
+  <p class="ajuda">
+    Recebeu uma mensagem com um código? Veja o que ela significa em
+    <a href="{% url 'recebi_aviso' %}">Recebi um aviso</a>.
+  </p>
 
   {% for grupo in grupos %}
     <section>

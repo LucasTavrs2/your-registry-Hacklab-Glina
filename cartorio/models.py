@@ -2,6 +2,8 @@
 
 Models of the Digital Registry core.
 """
+import secrets
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -173,6 +175,19 @@ class PessoaConfianca(RegistroImutavel):
         return self.usuario.get_full_name()
 
 
+# Letras e números fáceis de ler e de ditar: sem 0, O, 1 e I.
+# Letters and digits that are easy to read and to say aloud: no 0, O, 1 or I.
+ALFABETO_DO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def gerar_codigo_do_caso():
+    """Código sorteado do caso, como CASO-7QM2XP. Não dá para adivinhar pela ordem.
+
+    Random case code, such as CASO-7QM2XP. It cannot be guessed from the order.
+    """
+    return "CASO-" + "".join(secrets.choice(ALFABETO_DO_CODIGO) for _ in range(6))
+
+
 class Caso(models.Model):
     """Caso de sucessão aberto quando o evento é comunicado.
 
@@ -187,12 +202,18 @@ class Caso(models.Model):
     progress lives in each Pedido.
     """
 
+    # É o código que vai no aviso e que o beneficiário digita em "Recebi um aviso".
+    # This is the code sent in the notice and typed by the beneficiary on "Recebi um aviso".
+    codigo = models.CharField(max_length=12, unique=True, default=gerar_codigo_do_caso, editable=False)
     titular = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="casos")
     # A versão fica congelada: alterar o cadastro depois não muda o caso.
     # The version is frozen: changing the registration later does not change the case.
     versao = models.ForeignKey(VersaoCadastro, on_delete=models.PROTECT, related_name="casos")
     comunicado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
     comunicado_em = models.DateTimeField(auto_now_add=True)
+    # O que a pessoa declarou ao comunicar o evento.
+    # What the person stated when reporting the event.
+    relato = models.TextField(blank=True)
     cancelado_em = models.DateTimeField(null=True, blank=True)
     cancelado_por = models.ForeignKey(
         Usuario, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
@@ -209,10 +230,6 @@ class Caso(models.Model):
                 name="um_caso_aberto_por_titular",
             ),
         ]
-
-    @property
-    def codigo(self):
-        return f"CASO-{self.pk:04d}"
 
     def __str__(self):
         return f"{self.codigo} de {self.titular.get_full_name()}"
@@ -294,3 +311,39 @@ class RegistroTransicao(RegistroImutavel):
 
     def __str__(self):
         return f"{self.nome_de} -> {self.nome_para} ({self.nome_acao})"
+
+
+class Mensagem(RegistroImutavel):
+    """Mensagem da caixa de saída simulada (RF2).
+
+    Nada é enviado de verdade: o aviso fica guardado aqui e aparece na tela de
+    quem o receberia. Como todo registro imutável, não é editado nem apagado.
+
+    Message in the simulated outbox (RF2).
+
+    Nothing is really sent: the notice is stored here and shown on the screen
+    of whoever would receive it. Like every immutable record, it is never
+    edited or deleted.
+    """
+
+    class Tipo(models.TextChoices):
+        AVISO_BENEFICIARIO = "aviso_beneficiario", "Aviso ao beneficiário"
+
+    caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="mensagens")
+    pedido = models.ForeignKey(
+        Pedido, on_delete=models.PROTECT, related_name="mensagens", null=True, blank=True)
+    tipo = models.CharField(max_length=30, choices=Tipo.choices)
+    # Em branco quando a pessoa não tem perfil de acesso: o contato é feito pelo assessor.
+    # Blank when the person has no access profile: the advisor makes the contact.
+    destinatario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name="mensagens", null=True, blank=True)
+    nome_destinatario = models.CharField(max_length=120)
+    assunto = models.CharField(max_length=160)
+    corpo = models.TextField()
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} para {self.nome_destinatario} ({self.caso.codigo})"

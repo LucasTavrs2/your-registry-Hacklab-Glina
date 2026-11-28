@@ -93,10 +93,6 @@ autenticidade de documentos.
 - [W3C Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-model-2.0/)
 - Dependências de software: ver `requirements.txt` (a partir de 28/11).
 
-## Uso de IA
-
-Ver [docs/uso-de-ia.md](docs/uso-de-ia.md).
-
 ## O que foi preparado antes de 28/11
 
 Antes do início do hackathon, o time preparou apenas planejamento, dados e
