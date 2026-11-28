@@ -41,14 +41,30 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 - A linha 4 só acontece quando o caso tem as confirmações que a regra exige,
   de pessoas diferentes. A conta é feita junto da máquina de estados, e não
   na tela.
+- As linhas 5, 7 e 8 só acontecem com um parecer do motor de regras gravado
+  que tenha essa decisão. Nem o próprio sistema aprova, nega ou devolve um
+  pedido sem ele.
+- A linha 6 só acontece quando o parecer pede a revisão de um analista. A
+  revisão entra como dado do caso, e quem decide continua sendo o motor.
 - Cada transição fica gravada no histórico do pedido, que não pode ser
   editado nem apagado.
 - O banco de dados recusa um segundo caso em aberto para o mesmo titular.
 - Alterar o cadastro depois da comunicação não muda o caso, que guarda a
   versão vigente naquele momento.
 
+## O parecer
+
+Ao entrar em parecer, o núcleo monta o caso no formato do contrato, chama o
+motor e grava o que enviou e o que recebeu. Assim qualquer parecer pode ser
+conferido depois: a mesma entrada, com as mesmas regras, dá o mesmo resultado.
+
+- Aprovado: o pedido vai para o prazo de contestação.
+- Negado: o pedido é encerrado.
+- Falta documento: o pedido volta para a verificação, com a regra citada.
+- Falta revisão do analista ou representante: o pedido fica em parecer até a
+  pendência ser resolvida.
+
 ## O que ainda entra
 
-As condições que dependem de outras tarefas chegam com elas: a chamada do
-motor de regras ao entrar em parecer, o prazo de contestação (RF10) e as
-saídas permitidas pelo parecer (RF11).
+O prazo de contestação com relógio (RF10) e as saídas permitidas pelo parecer
+(RF11) chegam com as tarefas delas.

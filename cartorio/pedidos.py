@@ -31,7 +31,15 @@ from cartorio import estados
 from cartorio.cadastro import versao_vigente
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.mensagens import registrar_avisos, registrar_pedidos_de_confirmacao
-from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
+from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RegistroTransicao, Usuario
+
+# Decisão que o motor precisa ter dado para cada transição do sistema.
+# Decision the engine must have given for each system transition.
+DECISAO_EXIGIDA = {
+    estados.PARECER_PEDE_DOCUMENTOS: "pede_documentos",
+    estados.PARECER_APROVA: "aprova",
+    estados.PARECER_NEGA: "nega",
+}
 
 
 class CondicaoNaoAtendida(Exception):
@@ -219,6 +227,43 @@ def _exigir_confirmacoes(pedido):
             f"O evento tem {recebidas} de {minimo[0]} confirmações exigidas ({minimo[1]}).")
 
 
+def _ultimo_parecer(pedido):
+    return Parecer.objects.filter(pedido_id=pedido.pk).order_by("-numero").first()
+
+
+def _exigir_parecer(pedido, decisao):
+    """Condição das transições 5, 7 e 8: o parecer mais recente do motor tem essa decisão.
+
+    Nem o próprio sistema aprova, nega ou devolve um pedido sem um parecer
+    gravado que diga isso.
+
+    Condition of transitions 5, 7 and 8: the engine's latest opinion has this decision.
+
+    Not even the system itself approves, denies or sends back a request
+    without a stored opinion that says so.
+    """
+    parecer = _ultimo_parecer(pedido)
+    if parecer is None or parecer.decisao != decisao:
+        raise CondicaoNaoAtendida("Não há parecer do motor de regras com esta decisão para o pedido.")
+    # O pedido só volta para a verificação se o que falta é documento.
+    # The request only goes back to verification when what is missing is a document.
+    if decisao == "pede_documentos" and not any(
+        pendencia["tipo"] == "documento" for pendencia in parecer.resultado.get("pendencias", [])
+    ):
+        raise CondicaoNaoAtendida("O parecer não tem documento pendente.")
+
+
+def _exigir_pendencia_de_analista(pedido):
+    """Condição da transição 6: o parecer mais recente pede a revisão de um analista.
+
+    Condition of transition 6: the latest opinion asks for an analyst's review.
+    """
+    parecer = _ultimo_parecer(pedido)
+    pendencias = parecer.resultado.get("pendencias", []) if parecer else []
+    if not any(pendencia["tipo"] == "revisao_analista" for pendencia in pendencias):
+        raise CondicaoNaoAtendida("Este pedido não tem revisão de analista pendente.")
+
+
 def _aplicar(pedido, acao, autor, detalhe):
     """Aplica uma linha da tabela a um pedido e grava o histórico.
 
@@ -234,6 +279,10 @@ def _aplicar(pedido, acao, autor, detalhe):
     _conferir_autor(linha, vinculos(travado, autor))
     if acao == estados.CONFIRMAR_EVENTO:
         _exigir_confirmacoes(travado)
+    if acao in DECISAO_EXIGIDA:
+        _exigir_parecer(travado, DECISAO_EXIGIDA[acao])
+    if acao == estados.REGISTRAR_REVISAO:
+        _exigir_pendencia_de_analista(travado)
 
     _registrar(travado, linha, autor, detalhe)
     travado.estado = linha.para

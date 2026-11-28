@@ -17,6 +17,18 @@ GRUPO_ESTRUTURA = "Estrutura de investimento"
 # Order in which the groups are shown on the home page.
 GRUPOS = [GRUPO_DUARTE, GRUPO_MENDES, GRUPO_ESTRUTURA]
 
+# Os sete papéis, na ordem da tela de entrada, com o que cada um faz no cartório.
+# The seven roles, in the order of the entry screen, with what each one does in the registry.
+PAPEIS_DEMO = [
+    ("titular", "Dono das cotas. Indica os beneficiários, os percentuais e as pessoas de confiança."),
+    ("beneficiario", "Recebe o aviso, prova quem é, envia os documentos e acompanha o próprio pedido."),
+    ("representante", "Age em nome de um beneficiário menor de idade."),
+    ("pessoa_confianca", "Confirma ou não o falecimento. O titular indica três, e duas precisam confirmar."),
+    ("assessor", "Comunica o falecimento e acompanha todos os casos."),
+    ("analista", "Revisa os pedidos quando a regra do país exige."),
+    ("auditor", "Consulta os casos e o histórico, sem alterar nada."),
+]
+
 PERFIS_DEMO = [
     # Família 1: tudo em Alvor.
     # Family 1: everyone in Alvor.
@@ -59,3 +71,14 @@ PERFIS_DEMO = [
     {"username": "marcos", "first_name": "Marcos", "last_name": "Vidal", "papel": "auditor",
      "grupo": GRUPO_ESTRUTURA, "descricao": "Auditor. Lê a trilha de auditoria completa."},
 ]
+
+
+def grupo_do_perfil(username):
+    """Família ou equipe de um perfil de demonstração, ou texto vazio se não for um deles.
+
+    Family or staff group of a demo profile, or an empty string if it is not one of them.
+    """
+    for perfil in PERFIS_DEMO:
+        if perfil["username"] == username:
+            return perfil["grupo"]
+    return ""

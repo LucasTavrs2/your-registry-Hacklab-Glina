@@ -16,6 +16,14 @@ from cartorio.models import Confirmacao, Mensagem, Pedido, Usuario
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
 from cartorio.verificacao import concluir_envio, enviar_documento
 
+DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
+
+# Depois da transição 4 o motor emite o parecer na mesma operação. Com tudo
+# em ordem ele aprova, e o pedido chega ao prazo de contestação.
+# After transition 4 the engine issues the opinion in the same operation. With
+# everything in order it approves, and the request reaches the contestation period.
+DEPOIS_DO_PARECER = e.PRAZO_CONTESTACAO
+
 
 @pytest.fixture
 def cenario(db):
@@ -28,8 +36,11 @@ def cenario(db):
     caso = abrir_caso(perfis["helena"], comunicado_por=perfis["renato"])
     pedidos = {pedido.beneficiario.nome: pedido for pedido in caso.pedidos.all()}
 
+    # Com os três documentos de Alvor, o motor aprova assim que as confirmações chegam.
+    # With the three Alvor documents, the engine approves as soon as the confirmations arrive.
     marina = executar(pedidos["Marina Duarte"], e.INICIAR_VERIFICACAO, perfis["marina"])
-    enviar_documento(marina, "documento_identidade", perfis["marina"])
+    for tipo in DOCUMENTOS_DE_ALVOR:
+        enviar_documento(marina, tipo, perfis["marina"])
     marina = concluir_envio(marina, perfis["marina"])
     return SimpleNamespace(p=perfis, caso=caso, marina=marina, caio=pedidos["Caio Duarte"])
 
@@ -76,9 +87,9 @@ def test_segunda_confirmacao_leva_o_pedido_ao_parecer(cenario):
     responder(cenario.caso, cenario.p["otavio"], confirma=True)
     responder(cenario.caso, cenario.p["sergio"], confirma=True)
 
-    assert _estado(cenario.marina) == e.EM_PARECER
-    registro = cenario.marina.transicoes.last()
-    assert registro.numero == 4
+    assert _estado(cenario.marina) == DEPOIS_DO_PARECER
+    registro = cenario.marina.transicoes.get(numero=4)
+    assert registro.para == e.EM_PARECER
     assert registro.autor == cenario.p["sergio"]
     assert "Otávio Reis, Sérgio Pires" in registro.detalhe
     assert "ALV v1.0 item 2" in registro.detalhe
@@ -90,7 +101,7 @@ def test_nao_confirmo_nao_conta_como_confirmacao(cenario):
     assert _estado(cenario.marina) == e.AGUARDANDO_CONFIRMACOES
 
     responder(cenario.caso, cenario.p["sergio"], confirma=True)
-    assert _estado(cenario.marina) == e.EM_PARECER
+    assert _estado(cenario.marina) == DEPOIS_DO_PARECER
 
 
 def test_duas_recusas_deixam_o_pedido_parado(cenario):
@@ -112,12 +123,13 @@ def test_pedido_que_chega_depois_das_confirmacoes_segue_direto_ao_parecer(cenari
 
     bruno = cenario.p["bruno"]
     caio = executar(cenario.caio, e.INICIAR_VERIFICACAO, bruno)
-    enviar_documento(caio, "documento_identidade", bruno)
+    for tipo in DOCUMENTOS_DE_ALVOR:
+        enviar_documento(caio, tipo, bruno)
     caio = concluir_envio(caio, bruno)
 
-    assert caio.estado == e.EM_PARECER
-    assert list(caio.transicoes.values_list("numero", flat=True)) == [1, 2, 3, 4]
-    assert caio.transicoes.last().autor == cenario.p["livia"]
+    assert caio.estado == DEPOIS_DO_PARECER
+    assert list(caio.transicoes.values_list("numero", flat=True)) == [1, 2, 3, 4, 7]
+    assert caio.transicoes.get(numero=4).autor == cenario.p["livia"]
 
 
 # --- Quem responde e quantas vezes / Who answers and how many times ----------
@@ -238,7 +250,7 @@ def test_duas_confirmacoes_pela_tela_levam_o_pedido_ao_parecer(client, cenario):
     for nome in ("otavio", "livia"):
         client.force_login(cenario.p[nome])
         client.post(_tela(cenario), {"resposta": "sim"})
-    assert _estado(cenario.marina) == e.EM_PARECER
+    assert _estado(cenario.marina) == DEPOIS_DO_PARECER
 
 
 @pytest.mark.parametrize("quem", ["ivo", "marina", "renato", "helena"])
@@ -275,7 +287,7 @@ def test_beneficiario_ve_a_contagem_mas_nao_ve_quem_confirmou(client, cenario):
     # After the second confirmation, the history shows the role of who acted, not the name.
     responder(cenario.caso, cenario.p["livia"], confirma=True)
     pagina = _pagina(client.get(endereco))
-    assert "Em parecer" in pagina
+    assert "Prazo de contestação" in pagina
     assert "Pessoa de confiança" in pagina
     assert "Otávio" not in pagina
     assert "Lívia" not in pagina

@@ -1,35 +1,89 @@
 {% extends "cartorio/base.html" %}
 
-{# Página inicial: o avaliador escolhe um perfil fictício e entra sem senha. #}
-{# Home page: the evaluator picks a fictional profile and signs in with no password. #}
+{# Tela de entrada: o avaliador escolhe primeiro o papel e depois a pessoa, sem senha. #}
+{# Entry screen: the evaluator picks the role first and then the person, with no password. #}
 
 {% block conteudo %}
-  <h1>Escolha um perfil para testar</h1>
-  <p class="lead">
-    Não é preciso criar conta nem senha. Cada perfil abaixo é uma pessoa fictícia
-    com um papel diferente no cartório. Você pode trocar de perfil a qualquer momento.
-  </p>
-  <p class="ajuda">
-    Recebeu uma mensagem com um código? Veja o que ela significa em
-    <a href="{% url 'recebi_aviso' %}">Recebi um aviso</a>.
-  </p>
+  {% if desatualizada %}
+    <div class="aviso" role="alert">
+      A página em que você clicou estava desatualizada, porque o perfil mudou depois que ela foi aberta.
+      Nada foi feito. Entre com o perfil que você quer usar e repita a ação.
+    </div>
+  {% endif %}
+  {% if user.is_authenticated %}
+    <div class="aviso" role="status">
+      Você ainda está como <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+      Ao entrar com outro perfil, este é encerrado.
+      <a href="{% url 'painel' %}">Voltar para o meu painel</a>
+    </div>
+  {% endif %}
 
-  {% for grupo in grupos %}
-    <section>
-      <h2>{{ grupo.nome }}</h2>
-      <div class="cartoes">
-        {% for perfil in grupo.perfis %}
-          <form class="cartao" method="post" action="{% url 'entrar_como' perfil.usuario.username %}">
+  {% if escolhido %}
+    <h1>{{ escolhido.nome }}: quem você quer ser?</h1>
+    <p class="lead">{{ escolhido.descricao }}</p>
+    <p class="ajuda"><a href="{% url 'inicio' %}">Voltar para a escolha do papel</a></p>
+
+    <h2>Pessoas com este papel</h2>
+    <div class="cartoes">
+      {% for perfil in escolhido.perfis %}
+        <form class="cartao com-papel papel-{{ escolhido.codigo }}" method="post"
+              action="{% url 'entrar_como' perfil.usuario.username %}">
+          {% csrf_token %}
+          <strong>{{ perfil.usuario.get_full_name }}</strong>
+          <span class="papel">{{ perfil.grupo }}</span>
+          <p>{{ perfil.descricao }}</p>
+          <button type="submit">Entrar como {{ perfil.usuario.first_name }}</button>
+        </form>
+      {% endfor %}
+    </div>
+  {% else %}
+    <h1>Quem você quer ser?</h1>
+    <p class="lead">
+      Escolha um papel e depois uma pessoa. Todas são fictícias e nenhuma tem senha.
+      Cada pessoa vê só o que o papel dela permite, e você pode trocar quando quiser.
+    </p>
+
+    <details>
+      <summary>Roteiro sugerido para ver o fluxo completo</summary>
+      <ol class="lista">
+        <li>Entre como <strong>Assessor</strong> (Renato) e comunique o falecimento da Helena Duarte.</li>
+        <li>Entre como <strong>Beneficiário</strong> (Marina), abra o aviso, envie os documentos e conclua.</li>
+        <li>Entre como <strong>Pessoa de confiança</strong> (Otávio e depois Lívia) e confirme o falecimento.</li>
+        <li>Volte como Marina: o pedido aparece com o parecer das regras e o prazo de contestação.</li>
+      </ol>
+    </details>
+
+    <h2>Papéis</h2>
+    <div class="cartoes">
+      {% for papel in papeis %}
+        {% if papel.unico %}
+          <form class="cartao com-papel papel-{{ papel.codigo }}" method="post"
+                action="{% url 'entrar_como' papel.unico.usuario.username %}">
             {% csrf_token %}
-            <strong>{{ perfil.usuario.get_full_name }}</strong>
-            <span class="papel">{{ perfil.usuario.get_papel_display }}</span>
-            <p>{{ perfil.descricao }}</p>
-            <button type="submit">Entrar como {{ perfil.usuario.first_name }}</button>
+            <strong>{{ papel.nome }}</strong>
+            <span class="papel">{{ papel.unico.usuario.get_full_name }} · {{ papel.unico.grupo }}</span>
+            <p>{{ papel.descricao }}</p>
+            <button type="submit">Entrar como {{ papel.unico.usuario.first_name }}</button>
           </form>
-        {% endfor %}
-      </div>
-    </section>
-  {% empty %}
-    <p>Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>
-  {% endfor %}
+        {% else %}
+          <div class="cartao com-papel papel-{{ papel.codigo }}">
+            <strong>{{ papel.nome }}</strong>
+            <span class="papel">{{ papel.perfis|length }} pessoas</span>
+            <p>{{ papel.descricao }}</p>
+            <span class="nomes">
+              {% for perfil in papel.perfis %}{{ perfil.usuario.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            </span>
+            <a class="botao" href="{% url 'inicio' %}?papel={{ papel.codigo }}">Escolher a pessoa</a>
+          </div>
+        {% endif %}
+      {% empty %}
+        <p>Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>
+      {% endfor %}
+    </div>
+
+    <p class="ajuda">
+      Recebeu uma mensagem com um código? Veja o que ela significa em
+      <a href="{% url 'recebi_aviso' %}">Recebi um aviso</a>.
+    </p>
+  {% endif %}
 {% endblock %}

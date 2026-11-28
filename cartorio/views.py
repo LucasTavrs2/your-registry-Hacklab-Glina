@@ -10,6 +10,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from cartorio import estados
@@ -20,10 +22,17 @@ from cartorio.confirmacoes import (
     responder,
     situacao_das_confirmacoes,
 )
-from cartorio.demo import GRUPOS, PERFIS_DEMO
+from cartorio.demo import PAPEIS_DEMO, PERFIS_DEMO
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
+from cartorio.parecer import (
+    aguarda_revisao,
+    apresentar,
+    pedidos_aguardando_revisao,
+    registrar_revisao,
+    ultimo_parecer,
+)
 from cartorio.pedidos import (
     CondicaoNaoAtendida,
     abrir_caso,
@@ -49,23 +58,63 @@ COMUNICANTES = ("assessor", "beneficiario", "representante")
 
 
 def inicio(request):
-    """Página inicial: lista os perfis de demonstração, agrupados por família.
+    """Tela de entrada: primeiro o papel, depois a pessoa.
 
-    Home page: lists the demo profiles, grouped by family.
+    Sem o parâmetro "papel", mostra os sete papéis. Papel com um só perfil já
+    traz o botão de entrar. Com o parâmetro, mostra as pessoas daquele papel.
+
+    Entry screen: first the role, then the person.
+
+    Without the "papel" parameter, it shows the seven roles. A role with a
+    single profile already carries the sign-in button. With the parameter, it
+    shows the people in that role.
     """
     existentes = {usuario.username: usuario for usuario in Usuario.objects.filter(demo=True)}
-    grupos = []
-    for nome in GRUPOS:
+    nomes = dict(Usuario.Papel.choices)
+    papeis = []
+    for codigo, descricao in PAPEIS_DEMO:
         perfis = [
-            {"usuario": existentes[perfil["username"]], "descricao": perfil["descricao"]}
+            {"usuario": existentes[perfil["username"]], "descricao": perfil["descricao"], "grupo": perfil["grupo"]}
             for perfil in PERFIS_DEMO
-            if perfil["grupo"] == nome and perfil["username"] in existentes
+            if perfil["papel"] == codigo and perfil["username"] in existentes
         ]
         if perfis:
-            grupos.append({"nome": nome, "perfis": perfis})
-    return render(request, "cartorio/inicio.html", {"grupos": grupos})
+            papeis.append({
+                "codigo": codigo,
+                "nome": nomes[codigo],
+                "descricao": descricao,
+                "perfis": perfis,
+                "unico": perfis[0] if len(perfis) == 1 else None,
+            })
+
+    pedido = request.GET.get("papel", "")
+    contexto = {
+        "papeis": papeis,
+        "escolhido": next((papel for papel in papeis if papel["codigo"] == pedido), None),
+        "desatualizada": request.GET.get("desatualizada") == "1",
+    }
+    return render(request, "cartorio/inicio.html", contexto)
 
 
+def pagina_desatualizada(request, reason=""):
+    """Chamada pelo Django quando um formulário chega com o código de segurança vencido.
+
+    Acontece quando a pessoa troca de perfil e depois usa um formulário de
+    uma página aberta antes, que era de outro perfil. Nada é executado: a
+    pessoa vai para a tela de entrada, com um aviso. Entrar e sair de um
+    perfil não passam por aqui (ver entrar_como).
+
+    Called by Django when a form arrives with an expired security token.
+
+    It happens when the person switches profile and then uses a form from a
+    page opened earlier, which belonged to another profile. Nothing is
+    executed: the person goes to the entry screen, with a notice. Signing in
+    and out of a profile never get here (see entrar_como).
+    """
+    return redirect(reverse("inicio") + "?desatualizada=1")
+
+
+@csrf_exempt
 @require_POST
 def entrar_como(request, username):
     """Entra como um perfil de demonstração, sem senha.
@@ -73,10 +122,22 @@ def entrar_como(request, username):
     Só vale para perfis fictícios (demo=True) que não são administradores.
     É o acesso de teste pronto exigido pelo edital (item 9.2-A, letra d).
 
+    Esta ação não confere o código de segurança dos formulários (CSRF). O
+    Django troca esse código a cada login, então qualquer página aberta antes
+    da última troca de perfil teria o botão de entrar recusado. Como os perfis
+    são públicos, fictícios e sem senha, o código não protegeria nada aqui.
+    Todas as ações que alteram dados continuam conferindo o código.
+
     Signs in as a demo profile, with no password.
 
     Only works for fictional profiles (demo=True) that are not administrators.
     This is the ready-made test access required by the rules (item 9.2-A, d).
+
+    This action does not check the form security token (CSRF). Django rotates
+    that token on every login, so any page opened before the last profile
+    switch would have its sign-in button refused. Since the profiles are
+    public, fictional and password-free, the token would protect nothing
+    here. Every action that changes data still checks the token.
     """
     try:
         usuario = Usuario.objects.get(
@@ -88,17 +149,38 @@ def entrar_como(request, username):
         )
     except Usuario.DoesNotExist:
         raise Http404("Perfil de demonstração não encontrado.")
+
+    # Guarda quem estava antes, para o painel avisar da troca uma única vez.
+    # Keeps who was there before, so the dashboard announces the switch only once.
+    anterior = request.session.get("perfil_anterior", "")
+    if request.user.is_authenticated and request.user.pk != usuario.pk:
+        anterior = request.user.rotulo
+
     login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
+    request.session.pop("perfil_anterior", None)
+    request.session["perfil_trocado"] = {"anterior": anterior if anterior != usuario.rotulo else ""}
     return redirect("painel")
 
 
+@csrf_exempt
 @require_POST
 def sair(request):
     """Sai do perfil atual e volta para a escolha de perfis.
 
+    Como entrar_como, não confere o código de segurança: sair de um perfil
+    fictício a partir de uma página antiga não pode dar erro.
+
     Signs out of the current profile and goes back to the profile picker.
+
+    Like entrar_como, it does not check the security token: leaving a
+    fictional profile from an old page must not fail.
     """
+    anterior = request.user.rotulo if request.user.is_authenticated else ""
     logout(request)
+    # A sessão antiga foi apagada. Na nova, fica só o nome de quem saiu, para o aviso de troca.
+    # The old session was erased. The new one keeps only the name of who left, for the switch notice.
+    if anterior:
+        request.session["perfil_anterior"] = anterior
     return redirect("inicio")
 
 
@@ -109,8 +191,13 @@ def painel(request):
     Dashboard of the signed-in profile: the notices received and the role's actions.
     """
     contexto = {
+        # Só existe logo depois de entrar: sai da sessão ao ser mostrado.
+        # Only present right after signing in: it leaves the session once shown.
+        "troca": request.session.pop("perfil_trocado", None),
         "avisos": Mensagem.objects.filter(destinatario=request.user).select_related("caso"),
         "aguardando_resposta": casos_aguardando_resposta(request.user),
+        "aguardando_revisao": (
+            pedidos_aguardando_revisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": request.user.papel in COMUNICANTES,
     }
@@ -333,8 +420,8 @@ PROXIMO_PASSO = {
     estados.EVENTO_COMUNICADO: "O primeiro passo é provar a sua identidade. Comece quando se sentir à vontade.",
     estados.EM_VERIFICACAO: "Agora envie os documentos pedidos e faça a prova facial. Tudo aqui é simulado.",
     estados.AGUARDANDO_CONFIRMACOES: "Recebemos os documentos. Agora as pessoas de confiança precisam confirmar o evento.",
-    estados.EM_PARECER: "O pedido está sendo analisado conforme as regras.",
-    estados.PRAZO_CONTESTACAO: "O pedido foi aprovado e está no prazo em que pode ser contestado.",
+    estados.EM_PARECER: "O pedido foi analisado conforme as regras e tem pendências. Veja o parecer abaixo.",
+    estados.PRAZO_CONTESTACAO: "O pedido foi aprovado pelas regras e está no prazo em que pode ser contestado.",
     estados.REVISAO_HUMANA: "O pedido foi contestado e está em revisão por uma pessoa da equipe.",
     estados.AGUARDANDO_ESCOLHA: "O pedido está liberado. Falta escolher entre portabilidade e resgate.",
     estados.EXECUTADO: "O pedido foi concluído.",
@@ -440,6 +527,9 @@ def caso(request, codigo):
             # O percentual só aparece para o beneficiário depois da prova de identidade.
             # The percentage is only shown to the beneficiary after the identity check.
             "mostrar_percentual": da_equipe or identidade_provada(pedido),
+            "parecer": apresentar(ultimo_parecer(pedido)),
+            "pode_revisar": request.user.papel == Usuario.Papel.ANALISTA and aguarda_revisao(pedido),
+            "revisoes": pedido.revisoes.select_related("analista") if da_equipe else [],
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
@@ -630,3 +720,28 @@ def confirmacao(request, codigo):
         "erro": erro,
     }
     return render(request, "cartorio/confirmacao.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# Parecer do motor de regras e revisão do analista.
+# Rules engine opinion and analyst review.
+# ---------------------------------------------------------------------------
+
+@require_POST
+@papel_exigido("analista")
+def revisao_registrar(request, codigo, pedido_id):
+    """Transição 6: a analista registra a revisão e o motor avalia o pedido de novo.
+
+    Transition 6: the analyst records the review and the engine evaluates the request again.
+    """
+    pedido = get_object_or_404(Pedido, pk=pedido_id, caso__codigo=codigo.upper())
+    escolha = request.POST.get("resultado", "")
+    if escolha in ("aprovar", "reprovar"):
+        try:
+            registrar_revisao(pedido, request.user, aprovada=(escolha == "aprovar"),
+                              justificativa=request.POST.get("justificativa", ""))
+        except CondicaoNaoAtendida:
+            # Sem justificativa ou sem revisão pendente: nada é gravado.
+            # No justification or no pending review: nothing is stored.
+            pass
+    return redirect("caso", codigo=codigo.upper())

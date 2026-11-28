@@ -6,9 +6,23 @@
 {% block titulo %}Painel · Cartório Digital{% endblock %}
 
 {% block conteudo %}
+  {% if troca %}
+    <div class="troca papel-{{ user.papel }}" role="status">
+      {% if troca.anterior %}
+        <strong>Perfil trocado.</strong>
+        Você saiu de {{ troca.anterior }} e agora é
+        <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+        Daqui em diante, as telas mostram só o que {{ user.first_name }} pode ver e fazer.
+      {% else %}
+        <strong>Você entrou.</strong>
+        Agora você é <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+        As telas mostram só o que {{ user.first_name }} pode ver e fazer.
+      {% endif %}
+    </div>
+  {% endif %}
   <h1>Olá, {{ user.first_name }}</h1>
   <p class="lead">
-    Você entrou como <strong>{{ user.get_full_name }}</strong>,
+    Este é o painel de <strong>{{ user.get_full_name }}</strong>,
     no papel de <strong>{{ user.get_papel_display }}</strong>.
   </p>
 
@@ -23,6 +37,19 @@
             Precisamos saber se a informação é verdadeira.
           </p>
           <a class="botao" href="{% url 'confirmacao' caso.codigo %}">Responder</a>
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if aguardando_revisao %}
+    <h2>Pedidos aguardando a sua revisão</h2>
+    <div class="pilha">
+      {% for pedido in aguardando_revisao %}
+        <section class="cartao mensagem">
+          <strong>{{ pedido.beneficiario.nome }} · {{ pedido.caso.codigo }}</strong>
+          <p>A regra do país exige a revisão de um analista antes do parecer final.</p>
+          <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
         </section>
       {% endfor %}
     </div>

@@ -33,4 +33,7 @@ urlpatterns = [
     # RF4: confirmação do evento pelas pessoas de confiança.
     # RF4: confirmation of the event by the trusted people.
     path("caso/<str:codigo>/confirmar/", views.confirmacao, name="confirmacao"),
+    # Revisão do analista, quando a regra do país exige.
+    # Analyst review, when the country's rule requires it.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/revisao/", views.revisao_registrar, name="revisao_registrar"),
 ]

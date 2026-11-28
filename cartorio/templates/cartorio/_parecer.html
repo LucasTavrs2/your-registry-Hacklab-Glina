@@ -1,0 +1,35 @@
+{# Trecho reutilizado: o parecer mais recente do motor de regras para um pedido. #}
+{# Reused snippet: the latest rules engine opinion for a request. #}
+<div class="parecer">
+  <p>
+    <strong>Parecer {{ parecer.numero }}: {{ parecer.titulo }}</strong>
+    · emitido pelo motor de regras em {{ parecer.emitido_em|date:"d/m/Y H:i" }}
+    · regras aplicadas: {{ parecer.regras }}
+  </p>
+
+  {% if parecer.pendencias %}
+    <p>O que falta:</p>
+    <ul class="lista">
+      {% for pendencia in parecer.pendencias %}
+        <li>{{ pendencia.texto }} <span class="regra">{{ pendencia.regra }}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if parecer.exigencias and parecer.decisao == "aprova" %}
+    <p>
+      Prazo de contestação: {{ parecer.exigencias.prazo_contestacao_dias }} dias.
+      Recebimento: {{ parecer.exigencias.recebimento }}.
+      Saídas permitidas: {{ parecer.exigencias.saidas }}.
+    </p>
+  {% endif %}
+
+  <details>
+    <summary>Por que este resultado</summary>
+    <ul class="lista">
+      {% for item in parecer.justificativa %}
+        <li>{{ item.texto }} <span class="regra">{{ item.regra }}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+</div>

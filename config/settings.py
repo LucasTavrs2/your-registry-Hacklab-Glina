@@ -53,6 +53,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'cartorio.middleware.SemCacheMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -137,3 +138,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+CSRF_FAILURE_VIEW = "cartorio.views.pagina_desatualizada"

@@ -141,6 +141,59 @@
     summary { cursor: pointer; font-size: 14px; color: var(--destaque); }
     details table { margin-top: 10px; }
     .campo-curto { max-width: 280px; }
+    /* Parecer do motor de regras e avisos da página. */
+    /* Rules engine opinion and page notices. */
+    .parecer { padding: 12px 14px; border-left: 4px solid var(--destaque); background: #f1f6f3; border-radius: 6px; }
+    .parecer p, .parecer li { margin: 0 0 8px; font-size: 14px; color: var(--texto); }
+    .regra {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--cartao);
+      border: 1px solid var(--borda);
+      color: var(--texto-suave);
+      white-space: nowrap;
+    }
+    .aviso { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: var(--aviso-fundo); color: var(--aviso-texto); }
+    /* Uma cor por papel: aparece na tela de entrada, na faixa do topo e no aviso de troca de perfil. */
+    /* One colour per role: shown on the entry screen, on the top band and on the profile switch notice. */
+    .papel-titular { --papel-fundo: #e3efe9; --papel-cor: #1f5c4d; }
+    .papel-beneficiario { --papel-fundo: #e6eefb; --papel-cor: #1d4f91; }
+    .papel-representante { --papel-fundo: #efe9fb; --papel-cor: #5b3a9e; }
+    .papel-pessoa_confianca { --papel-fundo: #fdf0dc; --papel-cor: #7a4f00; }
+    .papel-assessor { --papel-fundo: #fbe9ec; --papel-cor: #9b2242; }
+    .papel-analista { --papel-fundo: #e4f3f6; --papel-cor: #0f5f6e; }
+    .papel-auditor { --papel-fundo: #eceef1; --papel-cor: #3d4754; }
+    /* Faixa fixa no topo: diz, em todas as telas, quem está usando o sistema. */
+    /* Fixed band at the top: tells, on every screen, who is using the system. */
+    .faixa {
+      padding: 8px 32px;
+      font-size: 14px;
+      background: var(--papel-fundo, var(--cartao));
+      color: var(--papel-cor, var(--texto));
+      border-bottom: 3px solid var(--papel-cor, var(--borda));
+    }
+    .cartao.com-papel { border-top: 5px solid var(--papel-cor, var(--borda)); }
+    .cartao.com-papel .papel { color: var(--papel-cor, var(--destaque)); }
+    .cartao .nomes { font-size: 13px; color: var(--texto-suave); }
+    /* Aviso de troca de perfil: aparece uma vez, com um destaque que some em poucos segundos. */
+    /* Profile switch notice: shown once, with a highlight that fades in a few seconds. */
+    .troca {
+      margin: 0 0 24px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      background: var(--papel-fundo, var(--aviso-fundo));
+      color: var(--papel-cor, var(--aviso-texto));
+      border: 2px solid var(--papel-cor, var(--borda));
+      animation: destaque-da-troca 3s ease-out 1;
+    }
+    @keyframes destaque-da-troca {
+      0% { box-shadow: 0 0 0 10px var(--papel-cor, var(--borda)); transform: scale(1.01); }
+      100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .troca { animation: none; }
+    }
     .marcar { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; max-width: 70ch; }
     footer {
       padding: 20px 24px;
@@ -157,7 +210,7 @@
     <span class="selo">Dados fictícios</span>
     {% if user.is_authenticated %}
       <div class="sessao">
-        <a href="{% url 'painel' %}">{{ user.get_full_name }} · {{ user.get_papel_display }}</a>
+        <a href="{% url 'painel' %}">Meu painel</a>
         <form method="post" action="{% url 'sair' %}">
           {% csrf_token %}
           <button type="submit" class="secundario">Trocar de perfil</button>
@@ -165,6 +218,12 @@
       </div>
     {% endif %}
   </header>
+  {% if user.is_authenticated %}
+    <div class="faixa papel-{{ user.papel }}">
+      Você está usando o sistema como <strong>{{ user.get_full_name }}</strong>,
+      no papel de <strong>{{ user.get_papel_display }}</strong>{% if user.grupo_demo %} · {{ user.grupo_demo }}{% endif %}
+    </div>
+  {% endif %}
   <main>
     {% block conteudo %}{% endblock %}
   </main>

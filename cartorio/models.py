@@ -8,6 +8,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from cartorio import estados
+from cartorio.demo import grupo_do_perfil
 from cartorio.documentos import nome_do_documento
 from cartorio.paises import nome_do_pais
 
@@ -40,6 +41,18 @@ class Usuario(AbstractUser):
     # Marca os perfis fictícios criados para a demonstração.
     # Marks the fictional profiles created for the demo.
     demo = models.BooleanField(default=False)
+
+    @property
+    def grupo_demo(self):
+        # Família ou equipe do perfil fictício, para a faixa que mostra quem está usando o sistema.
+        # Family or staff group of the fictional profile, for the band that shows who is using the system.
+        return grupo_do_perfil(self.username) if self.demo else ""
+
+    @property
+    def rotulo(self):
+        # Nome e papel juntos, como "Renato Lima (Assessor)".
+        # Name and role together, such as "Renato Lima (Assessor)".
+        return str(self)
 
     def __str__(self):
         nome = self.get_full_name() or self.username
@@ -419,3 +432,62 @@ class Confirmacao(RegistroImutavel):
     def __str__(self):
         resposta = "confirmou" if self.confirma else "não confirmou"
         return f"{self.pessoa.get_full_name()} {resposta} ({self.caso.codigo})"
+
+
+class RevisaoAnalista(RegistroImutavel):
+    """Revisão de um analista sobre um pedido, quando a regra do país exige.
+
+    O analista não decide o pedido: a revisão entra como um dado do caso, e o
+    motor de regras avalia de novo. Vale a revisão mais recente.
+
+    An analyst's review of a request, when the country's rule requires one.
+
+    The analyst does not decide the request: the review goes in as case data,
+    and the rules engine evaluates again. The latest review is the one that counts.
+    """
+
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="revisoes")
+    analista = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    aprovada = models.BooleanField()
+    justificativa = models.TextField()
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        resultado = "aprovada" if self.aprovada else "reprovada"
+        return f"Revisão {resultado} de {self.pedido.beneficiario.nome}"
+
+
+class Parecer(RegistroImutavel):
+    """Parecer emitido pelo motor de regras para um pedido.
+
+    Guarda o que foi enviado ao motor e o que ele devolveu, do jeito que
+    chegou. Com isso qualquer parecer pode ser conferido depois: a mesma
+    entrada, com as mesmas regras, dá o mesmo resultado.
+
+    Opinion issued by the rules engine for a request.
+
+    It keeps what was sent to the engine and what it returned, exactly as
+    received. So any opinion can be checked later: the same input, with the
+    same rules, gives the same result.
+    """
+
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="pareceres")
+    # Ordem do parecer dentro do pedido: 1, 2, 3...
+    # Order of the opinion within the request: 1, 2, 3...
+    numero = models.PositiveIntegerField()
+    decisao = models.CharField(max_length=20)
+    entrada = models.JSONField()
+    resultado = models.JSONField()
+    emitido_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["pedido", "numero"], name="numero_de_parecer_unico_por_pedido"),
+        ]
+
+    def __str__(self):
+        return f"Parecer {self.numero} de {self.pedido.beneficiario.nome}: {self.decisao}"

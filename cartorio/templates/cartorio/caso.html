@@ -82,6 +82,31 @@
             {% for documento in cartao.documentos %}{{ documento.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.
           </p>
         {% endif %}
+        {% if cartao.parecer %}
+          {% include "cartorio/_parecer.html" with parecer=cartao.parecer %}
+        {% endif %}
+        {% if cartao.revisoes %}
+          <p>
+            Revisão do analista:
+            {% for revisao in cartao.revisoes %}{{ revisao.analista.get_full_name }}
+            {% if revisao.aprovada %}aprovou{% else %}reprovou{% endif %} em
+            {{ revisao.registrada_em|date:"d/m/Y H:i" }} ({{ revisao.justificativa }}){% if not forloop.last %}; {% endif %}{% endfor %}.
+          </p>
+        {% endif %}
+        {% if cartao.pode_revisar %}
+          <form method="post" action="{% url 'revisao_registrar' caso.codigo cartao.pedido.pk %}">
+            {% csrf_token %}
+            <label for="justificativa-{{ cartao.pedido.pk }}">Sua revisão: justificativa</label>
+            <textarea id="justificativa-{{ cartao.pedido.pk }}" name="justificativa" rows="2" required></textarea>
+            <p class="ajuda">
+              A revisão entra como um dado do pedido. Quem aprova ou nega é o motor de regras, que avalia de novo.
+            </p>
+            <div class="acoes">
+              <button type="submit" name="resultado" value="aprovar">Aprovar a revisão</button>
+              <button type="submit" name="resultado" value="reprovar" class="secundario">Reprovar a revisão</button>
+            </div>
+          </form>
+        {% endif %}
         {% if cartao.pode_enviar %}
           <span><a class="botao" href="{% url 'verificacao' caso.codigo cartao.pedido.pk %}">Enviar documentos</a></span>
         {% endif %}

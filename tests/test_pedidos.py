@@ -21,7 +21,11 @@ from cartorio import estados as e
 from cartorio.cadastro import criar_versao
 from cartorio.confirmacoes import avancar_se_confirmado, responder
 from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
+from cartorio.parecer import registrar_revisao
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
+from cartorio.verificacao import concluir_envio, enviar_documento
+
+DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
 
 
 @pytest.fixture
@@ -46,10 +50,16 @@ def cenario(perfis):
     )
 
 
-def _confirmar(c, pedido):
-    """Otávio e Lívia confirmam o evento (se ainda não confirmaram) e o pedido segue para o parecer.
+def _enviar_e_concluir(pedido, responsavel, tipos=DOCUMENTOS_DE_ALVOR):
+    for tipo in tipos:
+        enviar_documento(pedido, tipo, responsavel)
+    return concluir_envio(pedido, responsavel)
 
-    Otávio and Lívia confirm the event (if they have not yet) and the request moves on to the opinion.
+
+def _confirmar(c, pedido):
+    """Otávio e Lívia confirmam o evento (se ainda não confirmaram). O motor emite o parecer em seguida.
+
+    Otávio and Lívia confirm the event (if they have not yet). The engine issues the opinion right after.
     """
     for nome in ("otavio", "livia"):
         if not Confirmacao.objects.filter(caso=c.caso, pessoa=c.p[nome]).exists():
@@ -60,25 +70,46 @@ def _confirmar(c, pedido):
 def _avancar(c, pedido, ate):
     """Leva um pedido recém-criado até o estado pedido, pelo caminho sem pendências.
 
+    Com todos os documentos e as duas confirmações, o motor aprova e o pedido
+    passa direto pelo parecer, até o prazo de contestação.
+
     Moves a freshly created request to the given state, along the path with no pending items.
+
+    With every document and both confirmations, the engine approves and the
+    request goes straight through the opinion, up to the contestation period.
     """
     responsavel = c.p["marina"] if pedido.pk == c.marina.pk else c.p["bruno"]
-    caminho = [
-        (e.EM_VERIFICACAO, e.INICIAR_VERIFICACAO, responsavel),
-        (e.AGUARDANDO_CONFIRMACOES, e.CONCLUIR_DOCUMENTOS, responsavel),
-        (e.EM_PARECER, e.CONFIRMAR_EVENTO, None),
-        (e.PRAZO_CONTESTACAO, e.PARECER_APROVA, None),
-        (e.AGUARDANDO_ESCOLHA, e.PRAZO_VENCE, None),
-        (e.EXECUTADO, e.ESCOLHER_SAIDA, responsavel),
-    ]
-    for destino, acao, autor in caminho:
-        if acao == e.CONFIRMAR_EVENTO:
-            pedido = _confirmar(c, pedido)
-        else:
-            pedido = executar(pedido, acao, autor)
-        if destino == ate:
-            return pedido
+
+    pedido = executar(pedido, e.INICIAR_VERIFICACAO, responsavel)
+    if ate == e.EM_VERIFICACAO:
+        return pedido
+    pedido = _enviar_e_concluir(pedido, responsavel)
+    if ate == e.AGUARDANDO_CONFIRMACOES:
+        return pedido
+    pedido = _confirmar(c, pedido)
+    if ate == e.PRAZO_CONTESTACAO:
+        return pedido
+    pedido = executar(pedido, e.PRAZO_VENCE)
+    if ate == e.AGUARDANDO_ESCOLHA:
+        return pedido
+    pedido = executar(pedido, e.ESCOLHER_SAIDA, responsavel)
+    if ate == e.EXECUTADO:
+        return pedido
     raise AssertionError(f"Estado fora do caminho sem pendências: {ate}")
+
+
+def _clara_em_parecer(c):
+    """Clara mora em Brisa, que exige analista: com tudo enviado, o pedido para em parecer.
+
+    Clara lives in Brisa, which requires an analyst: with everything submitted, the request rests at the opinion stage.
+    """
+    caso = abrir_caso(c.p["alvaro"], comunicado_por=c.p["renato"])
+    clara = caso.pedidos.get(beneficiario__nome="Clara Mendes")
+    clara = executar(clara, e.INICIAR_VERIFICACAO, c.p["clara"])
+    _enviar_e_concluir(clara, c.p["clara"], DOCUMENTOS_DE_ALVOR + ["comprovante_vinculo"])
+    responder(caso, c.p["ivo"], confirma=True)
+    responder(caso, c.p["nadia"], confirma=True)
+    return Pedido.objects.get(pk=clara.pk)
 
 
 def _em_revisao_humana(c):
@@ -130,12 +161,14 @@ def test_transicao_04_segunda_confirmacao_leva_o_pedido_ao_parecer(cenario):
     responder(cenario.caso, cenario.p["otavio"], confirma=True)
     assert _estado(pedido) == e.AGUARDANDO_CONFIRMACOES
 
+    # A segunda confirmação faz a transição 4, e o motor já emite o parecer (aqui, a 7).
+    # The second confirmation makes transition 4, and the engine issues the opinion at once (here, 7).
     responder(cenario.caso, cenario.p["livia"], confirma=True)
-    assert _estado(pedido) == e.EM_PARECER
+    assert _historico(pedido) == [1, 2, 3, 4, 7]
     # Quem assina a transição é a pessoa cuja confirmação completou as duas exigidas.
     # The transition is signed by the person whose confirmation completed the two required.
-    registro = pedido.transicoes.last()
-    assert registro.numero == 4
+    registro = pedido.transicoes.get(numero=4)
+    assert (registro.de, registro.para) == (e.AGUARDANDO_CONFIRMACOES, e.EM_PARECER)
     assert registro.autor == cenario.p["livia"]
 
 
@@ -151,34 +184,55 @@ def test_transicao_04_nao_acontece_com_uma_confirmacao_so(cenario):
 
 
 def test_transicao_05_parecer_pede_documentos_e_volta_para_verificacao(cenario):
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    pedido = executar(pedido, e.PARECER_PEDE_DOCUMENTOS, detalhe="Falta a prova facial")
+    marina = cenario.p["marina"]
+    pedido = _avancar(cenario, cenario.marina, e.EM_VERIFICACAO)
+    _enviar_e_concluir(pedido, marina, ["atestado_obito", "documento_identidade"])
+    pedido = _confirmar(cenario, pedido)
+
     assert pedido.estado == e.EM_VERIFICACAO
+    assert _historico(pedido) == [1, 2, 3, 4, 5]
     registro = pedido.transicoes.last()
-    assert registro.numero == 5
     assert registro.autor is None
     assert registro.nome_autor == "Sistema"
-    assert registro.detalhe == "Falta a prova facial"
+    assert registro.detalhe == "Parecer 1: falta Prova facial"
 
 
-def test_transicao_06_analista_registra_revisao_e_o_pedido_segue_em_parecer(cenario):
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    pedido = executar(pedido, e.REGISTRAR_REVISAO, cenario.p["julia"], detalhe="Revisão aprovada")
+def test_transicao_06_analista_registra_revisao_e_o_motor_avalia_de_novo(cenario):
+    pedido = _clara_em_parecer(cenario)
+    assert pedido.estado == e.EM_PARECER
+
+    pedido = registrar_revisao(pedido, cenario.p["julia"], aprovada=True, justificativa="Documentos conferidos")
+    # A pendência de analista some. A de representante local continua, e o pedido segue em parecer.
+    # The analyst item is gone. The local representative item remains, and the request stays at the opinion stage.
     assert pedido.estado == e.EM_PARECER
     assert _historico(pedido) == [1, 2, 3, 4, 6]
+    assert pedido.transicoes.last().autor == cenario.p["julia"]
+    pendencias = [pendencia["tipo"] for pendencia in pedido.pareceres.last().resultado["pendencias"]]
+    assert pendencias == ["representante"]
 
 
 def test_transicao_07_parecer_aprova_e_abre_o_prazo_de_contestacao(cenario):
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    pedido = executar(pedido, e.PARECER_APROVA)
+    pedido = _avancar(cenario, cenario.marina, e.PRAZO_CONTESTACAO)
     assert pedido.estado == e.PRAZO_CONTESTACAO
+    registro = pedido.transicoes.last()
+    assert (registro.numero, registro.autor, registro.detalhe) == (7, None, "Parecer 1: aprovado")
+    assert pedido.pareceres.get().decisao == "aprova"
 
 
 def test_transicao_08_parecer_nega_e_encerra_o_pedido(cenario):
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    pedido = executar(pedido, e.PARECER_NEGA, detalhe="País sem regra cadastrada")
-    assert pedido.estado == e.ENCERRADO
-    assert pedido.finalizado
+    # Sofia mora em Costa Nova, que ainda não tem arquivo de regra: o motor nega.
+    # Sofia lives in Costa Nova, which has no rule file yet: the engine denies.
+    caso = abrir_caso(cenario.p["alvaro"], comunicado_por=cenario.p["renato"])
+    sofia = caso.pedidos.get(beneficiario__nome="Sofia Mendes")
+    sofia = executar(sofia, e.INICIAR_VERIFICACAO, cenario.p["sofia"])
+    _enviar_e_concluir(sofia, cenario.p["sofia"])
+    responder(caso, cenario.p["ivo"], confirma=True)
+    responder(caso, cenario.p["nadia"], confirma=True)
+
+    sofia = Pedido.objects.get(pk=sofia.pk)
+    assert sofia.estado == e.ENCERRADO
+    assert sofia.finalizado
+    assert _historico(sofia) == [1, 2, 3, 4, 8]
 
 
 def test_transicao_09_outro_beneficiario_contesta_dentro_do_prazo(cenario):
@@ -227,7 +281,7 @@ def test_transicao_13_beneficiario_escolhe_a_saida_e_so_executa_uma_vez(cenario)
 
 
 def test_transicao_14_titular_cancela_o_caso_e_encerra_os_pedidos(cenario):
-    _avancar(cenario, cenario.marina, e.EM_PARECER)
+    _avancar(cenario, cenario.marina, e.AGUARDANDO_CONFIRMACOES)
     caso = cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva: prova de vida apresentada")
 
     assert caso.cancelado_em is not None
@@ -341,11 +395,24 @@ def test_beneficiario_nao_contesta_o_proprio_pedido(cenario):
 def test_pessoa_nao_dispara_acao_do_sistema(cenario):
     # Nem o analista aprova na mão: quem decide o parecer é o motor de regras.
     # Not even the analyst approves by hand: the rules engine decides the opinion.
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    for perfil in ("julia", "renato", "marina"):
+    pedido = _clara_em_parecer(cenario)
+    for perfil in ("julia", "renato", "clara"):
         with pytest.raises(PermissionDenied):
             executar(pedido, e.PARECER_APROVA, cenario.p[perfil])
     assert _estado(pedido) == e.EM_PARECER
+
+
+def test_nem_o_sistema_move_o_pedido_sem_parecer_do_motor_com_essa_decisao(cenario):
+    # O parecer mais recente da Clara tem pendências que não são de documento:
+    # não há como aprovar, negar nem devolver o pedido por fora.
+    # Clara's latest opinion has pending items that are not documents: there is
+    # no way to approve, deny or send the request back around it.
+    pedido = _clara_em_parecer(cenario)
+    for acao in (e.PARECER_APROVA, e.PARECER_NEGA, e.PARECER_PEDE_DOCUMENTOS):
+        with pytest.raises(CondicaoNaoAtendida):
+            executar(pedido, acao)
+    assert _estado(pedido) == e.EM_PARECER
+    assert _historico(pedido) == [1, 2, 3, 4]
 
 
 def test_sistema_nao_dispara_acao_de_pessoa(cenario):
@@ -371,13 +438,13 @@ def test_acao_fora_de_hora_e_rejeitada_e_nao_muda_nada(cenario):
 
 
 def test_pedido_encerrado_nao_aceita_mais_nenhuma_acao(cenario):
-    pedido = _avancar(cenario, cenario.marina, e.EM_PARECER)
-    pedido = executar(pedido, e.PARECER_NEGA)
+    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    assert _estado(cenario.marina) == e.ENCERRADO
     for acao, _ in e.ACOES:
         if acao in (e.COMUNICAR_EVENTO, e.CANCELAR_CASO):
             continue
         with pytest.raises(e.TransicaoInvalida):
-            executar(pedido, acao)
+            executar(cenario.marina, acao)
 
 
 def test_um_beneficiario_atrasado_nao_trava_o_outro(cenario):
