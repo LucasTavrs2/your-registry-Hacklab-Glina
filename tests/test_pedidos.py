@@ -19,7 +19,8 @@ from django.db import IntegrityError, transaction
 
 from cartorio import estados as e
 from cartorio.cadastro import criar_versao
-from cartorio.models import Caso, Pedido, RegistroTransicao, Usuario
+from cartorio.confirmacoes import avancar_se_confirmado, responder
+from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
 
 
@@ -45,6 +46,17 @@ def cenario(perfis):
     )
 
 
+def _confirmar(c, pedido):
+    """Otávio e Lívia confirmam o evento (se ainda não confirmaram) e o pedido segue para o parecer.
+
+    Otávio and Lívia confirm the event (if they have not yet) and the request moves on to the opinion.
+    """
+    for nome in ("otavio", "livia"):
+        if not Confirmacao.objects.filter(caso=c.caso, pessoa=c.p[nome]).exists():
+            responder(c.caso, c.p[nome], confirma=True)
+    return avancar_se_confirmado(Pedido.objects.get(pk=pedido.pk))
+
+
 def _avancar(c, pedido, ate):
     """Leva um pedido recém-criado até o estado pedido, pelo caminho sem pendências.
 
@@ -54,13 +66,16 @@ def _avancar(c, pedido, ate):
     caminho = [
         (e.EM_VERIFICACAO, e.INICIAR_VERIFICACAO, responsavel),
         (e.AGUARDANDO_CONFIRMACOES, e.CONCLUIR_DOCUMENTOS, responsavel),
-        (e.EM_PARECER, e.CONFIRMAR_EVENTO, c.p["otavio"]),
+        (e.EM_PARECER, e.CONFIRMAR_EVENTO, None),
         (e.PRAZO_CONTESTACAO, e.PARECER_APROVA, None),
         (e.AGUARDANDO_ESCOLHA, e.PRAZO_VENCE, None),
         (e.EXECUTADO, e.ESCOLHER_SAIDA, responsavel),
     ]
     for destino, acao, autor in caminho:
-        pedido = executar(pedido, acao, autor)
+        if acao == e.CONFIRMAR_EVENTO:
+            pedido = _confirmar(c, pedido)
+        else:
+            pedido = executar(pedido, acao, autor)
         if destino == ate:
             return pedido
     raise AssertionError(f"Estado fora do caminho sem pendências: {ate}")
@@ -109,11 +124,30 @@ def test_transicao_03_beneficiario_conclui_o_envio_de_documentos(cenario):
     assert _historico(pedido) == [1, 2, 3]
 
 
-def test_transicao_04_pessoa_de_confianca_confirma_o_evento(cenario):
+def test_transicao_04_segunda_confirmacao_leva_o_pedido_ao_parecer(cenario):
     pedido = _avancar(cenario, cenario.marina, e.AGUARDANDO_CONFIRMACOES)
-    pedido = executar(pedido, e.CONFIRMAR_EVENTO, cenario.p["otavio"])
-    assert pedido.estado == e.EM_PARECER
-    assert pedido.transicoes.last().autor == cenario.p["otavio"]
+
+    responder(cenario.caso, cenario.p["otavio"], confirma=True)
+    assert _estado(pedido) == e.AGUARDANDO_CONFIRMACOES
+
+    responder(cenario.caso, cenario.p["livia"], confirma=True)
+    assert _estado(pedido) == e.EM_PARECER
+    # Quem assina a transição é a pessoa cuja confirmação completou as duas exigidas.
+    # The transition is signed by the person whose confirmation completed the two required.
+    registro = pedido.transicoes.last()
+    assert registro.numero == 4
+    assert registro.autor == cenario.p["livia"]
+
+
+def test_transicao_04_nao_acontece_com_uma_confirmacao_so(cenario):
+    # Nem chamando a máquina de estados direto: a condição fica junto da tabela.
+    # Not even by calling the state machine directly: the condition lives next to the table.
+    pedido = _avancar(cenario, cenario.marina, e.AGUARDANDO_CONFIRMACOES)
+    responder(cenario.caso, cenario.p["otavio"], confirma=True)
+    with pytest.raises(CondicaoNaoAtendida):
+        executar(pedido, e.CONFIRMAR_EVENTO, cenario.p["otavio"])
+    assert _estado(pedido) == e.AGUARDANDO_CONFIRMACOES
+    assert _historico(pedido) == [1, 2, 3]
 
 
 def test_transicao_05_parecer_pede_documentos_e_volta_para_verificacao(cenario):

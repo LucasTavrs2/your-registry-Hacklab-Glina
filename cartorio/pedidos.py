@@ -29,8 +29,9 @@ from django.utils import timezone
 
 from cartorio import estados
 from cartorio.cadastro import versao_vigente
-from cartorio.mensagens import registrar_avisos
-from cartorio.models import Caso, Pedido, RegistroTransicao, Usuario
+from cartorio.exigencias import minimo_de_confirmacoes
+from cartorio.mensagens import registrar_avisos, registrar_pedidos_de_confirmacao
+from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
 
 
 class CondicaoNaoAtendida(Exception):
@@ -144,6 +145,7 @@ def abrir_caso(titular, comunicado_por, relato=""):
         pedido = Pedido.objects.create(caso=caso, beneficiario=beneficiario, estado=linha.para)
         _registrar(pedido, linha, comunicado_por)
     registrar_avisos(caso)
+    registrar_pedidos_de_confirmacao(caso)
     return caso
 
 
@@ -196,6 +198,27 @@ def localizar_titular(nome, autor):
     return achados[0] if len(achados) == 1 else None
 
 
+def _exigir_confirmacoes(pedido):
+    """Condição da transição 4: o caso já tem as confirmações que a regra exige.
+
+    A conta fica aqui, junto da máquina de estados, e não na tela: nem uma
+    chamada direta consegue levar o pedido ao parecer com uma confirmação só.
+
+    Condition of transition 4: the case already has the confirmations the rule requires.
+
+    The count lives here, next to the state machine, not on the screen: not
+    even a direct call can take the request to the opinion with a single
+    confirmation.
+    """
+    minimo = minimo_de_confirmacoes(pedido)
+    recebidas = Confirmacao.objects.filter(caso_id=pedido.caso_id, confirma=True).count()
+    if minimo is None:
+        raise CondicaoNaoAtendida("Nenhuma regra cadastrada diz quantas confirmações este pedido exige.")
+    if recebidas < minimo[0]:
+        raise CondicaoNaoAtendida(
+            f"O evento tem {recebidas} de {minimo[0]} confirmações exigidas ({minimo[1]}).")
+
+
 def _aplicar(pedido, acao, autor, detalhe):
     """Aplica uma linha da tabela a um pedido e grava o histórico.
 
@@ -209,6 +232,8 @@ def _aplicar(pedido, acao, autor, detalhe):
 
     linha = estados.transicao(travado.estado, acao)
     _conferir_autor(linha, vinculos(travado, autor))
+    if acao == estados.CONFIRMAR_EVENTO:
+        _exigir_confirmacoes(travado)
 
     _registrar(travado, linha, autor, detalhe)
     travado.estado = linha.para

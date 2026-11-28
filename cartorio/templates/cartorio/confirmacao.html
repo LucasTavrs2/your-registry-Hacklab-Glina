@@ -1,0 +1,56 @@
+{% extends "cartorio/base.html" %}
+
+{# RF4: a pessoa de confiança confirma ou não o evento. Responde uma vez só. #}
+{# RF4: the trusted person confirms the event or not. They answer only once. #}
+
+{% block titulo %}Confirmação · Cartório Digital{% endblock %}
+
+{% block conteudo %}
+  <h1>Confirmação do falecimento de {{ caso.titular.get_full_name }}</h1>
+  <p class="lead">
+    {{ caso.titular.first_name }} indicou você como pessoa de confiança. Recebemos a
+    comunicação de que {{ caso.titular.first_name }} faleceu e precisamos saber, por você,
+    se essa informação é verdadeira.
+  </p>
+
+  <h2>Por que pedimos isso</h2>
+  <ul class="lista">
+    <li>Sua resposta protege a família contra comunicações falsas.</li>
+    <li>Nada é liberado sem a confirmação das pessoas que {{ caso.titular.first_name }} indicou.</li>
+    <li>As pessoas indicadas respondem em separado. Você não vê a resposta das outras, e elas não veem a sua.</li>
+  </ul>
+
+  <h2>Sua resposta</h2>
+  {% if erro %}
+    <div class="erros" role="alert">{{ erro }}</div>
+  {% endif %}
+
+  {% if minha_resposta %}
+    <p>
+      Você respondeu em {{ minha_resposta.respondida_em|date:"d/m/Y H:i" }}:
+      <strong>{% if minha_resposta.confirma %}confirmo o falecimento{% else %}não confirmo{% endif %}</strong>.
+    </p>
+    {% if minha_resposta.observacao %}
+      <p>Sua observação: {{ minha_resposta.observacao }}</p>
+    {% endif %}
+    <p class="ajuda">A resposta fica registrada e não pode ser alterada. Obrigado por responder.</p>
+  {% elif caso.cancelado_em %}
+    <p>Este caso foi cancelado. Não é preciso responder.</p>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="observacao">Observação (opcional)</label>
+      <textarea id="observacao" name="observacao" rows="3"></textarea>
+      <p class="ajuda">
+        Se quiser, conte como você soube. Se não sabe ou não pode confirmar, responda
+        "Não confirmo": é uma resposta válida. Depois de enviada, a resposta não pode ser alterada.
+      </p>
+      <div class="acoes">
+        <button type="submit" name="resposta" value="sim">Confirmo o falecimento</button>
+        <button type="submit" name="resposta" value="nao" class="secundario">Não confirmo</button>
+      </div>
+    </form>
+  {% endif %}
+
+  <p><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+{% endblock %}

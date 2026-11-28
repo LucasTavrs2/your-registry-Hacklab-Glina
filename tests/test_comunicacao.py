@@ -57,7 +57,7 @@ def test_caso_guarda_o_relato_de_quem_comunicou(caso):
 # --- Caixa de saída / Outbox -------------------------------------------------
 
 def test_comunicar_grava_um_aviso_por_pedido(perfis, caso):
-    assert Mensagem.objects.filter(caso=caso).count() == 2
+    assert Mensagem.objects.filter(caso=caso, tipo=Mensagem.Tipo.AVISO_BENEFICIARIO).count() == 2
 
     da_marina = Mensagem.objects.get(pedido=_pedido_de(caso, "Marina Duarte"))
     assert da_marina.destinatario == perfis["marina"]
@@ -94,7 +94,7 @@ def test_beneficiario_sem_perfil_fica_sem_destinatario(perfis):
         pessoas_confianca=[perfis["otavio"], perfis["livia"], perfis["sergio"]],
     )
     caso = abrir_caso(perfis["helena"], comunicado_por=perfis["renato"])
-    mensagem = Mensagem.objects.get(caso=caso)
+    mensagem = Mensagem.objects.get(caso=caso, tipo=Mensagem.Tipo.AVISO_BENEFICIARIO)
     assert mensagem.destinatario is None
     assert mensagem.nome_destinatario == "Paulo Antunes"
     assert mensagem.corpo.startswith("Olá, Paulo.")
@@ -341,8 +341,10 @@ def test_equipe_ve_a_lista_de_casos_e_a_caixa_de_saida(client, perfis, caso):
     assert caso.codigo in lista
     assert "Helena Duarte" in lista
 
+    # Dois avisos aos beneficiários e três pedidos de confirmação.
+    # Two notices to the beneficiaries and three confirmation requests.
     caixa = _pagina(client.get(reverse("caixa_saida")))
-    assert caixa.count("SIMULADO") == 2
+    assert caixa.count("SIMULADO") == 5
     assert "Para Marina Duarte" in caixa
     assert "Para Bruno Duarte" in caixa
 

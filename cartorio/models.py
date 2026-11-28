@@ -310,6 +310,12 @@ class RegistroTransicao(RegistroImutavel):
     def nome_autor(self):
         return self.autor.get_full_name() if self.autor else "Sistema"
 
+    @property
+    def papel_autor(self):
+        # Para quem não é da equipe, o histórico mostra o papel, e não o nome de quem agiu.
+        # For people outside the staff, the history shows the role, not the name of who acted.
+        return self.autor.get_papel_display() if self.autor else "Sistema"
+
     def __str__(self):
         return f"{self.nome_de} -> {self.nome_para} ({self.nome_acao})"
 
@@ -329,6 +335,7 @@ class Mensagem(RegistroImutavel):
 
     class Tipo(models.TextChoices):
         AVISO_BENEFICIARIO = "aviso_beneficiario", "Aviso ao beneficiário"
+        PEDIDO_CONFIRMACAO = "pedido_confirmacao", "Pedido de confirmação"
 
     caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="mensagens")
     pedido = models.ForeignKey(
@@ -381,3 +388,34 @@ class DocumentoEnviado(RegistroImutavel):
 
     def __str__(self):
         return f"{self.nome} de {self.pedido.beneficiario.nome}"
+
+
+class Confirmacao(RegistroImutavel):
+    """Resposta de uma pessoa de confiança sobre o evento comunicado (RF4).
+
+    Cada pessoa responde uma única vez por caso, e a resposta não muda depois.
+    "Não confirmo" também é resposta, e fica registrada.
+
+    A trusted person's answer about the reported event (RF4).
+
+    Each person answers only once per case, and the answer never changes.
+    "Não confirmo" is also an answer, and it is recorded.
+    """
+
+    caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="confirmacoes")
+    pessoa = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    confirma = models.BooleanField()
+    observacao = models.TextField(blank=True)
+    respondida_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            # Mesmo com dois cliques ao mesmo tempo, o banco guarda uma resposta por pessoa.
+            # Even with two clicks at once, the database keeps one answer per person.
+            models.UniqueConstraint(fields=["caso", "pessoa"], name="uma_resposta_por_pessoa_de_confianca"),
+        ]
+
+    def __str__(self):
+        resposta = "confirmou" if self.confirma else "não confirmou"
+        return f"{self.pessoa.get_full_name()} {resposta} ({self.caso.codigo})"

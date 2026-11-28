@@ -14,12 +14,11 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from cartorio import estados
+from cartorio.confirmacoes import avancar_se_confirmado
 from cartorio.documentos import PROVA_DE_IDENTIDADE, dados_do_documento
-from cartorio.models import DocumentoEnviado, Pedido
+from cartorio.exigencias import documentos_e_regras
+from cartorio.models import Caso, DocumentoEnviado, Pedido
 from cartorio.pedidos import CondicaoNaoAtendida, executar, vinculos
-from motor import carregar_regras
-from motor.conflito import combinar_regras
-from motor.regras import citar
 
 
 def documentos_exigidos(pedido):
@@ -37,27 +36,16 @@ def documentos_exigidos(pedido):
     list is the structure country's; the engine decides what to do with that
     request, in the opinion.
     """
-    regras = carregar_regras()
-    posicao = getattr(pedido.caso.titular, "posicao", None)
-    regra_estrutura = regras.get(posicao.pais_estrutura) if posicao else None
-    regra_beneficiario = regras.get(pedido.beneficiario.pais)
-
-    if regra_estrutura and regra_beneficiario:
-        pares = combinar_regras(regra_estrutura, regra_beneficiario)["documentos"]
-    else:
-        unica = regra_estrutura or regra_beneficiario
-        pares = [(tipo, unica) for tipo in unica["documentos_exigidos"]] if unica else []
-
     enviados = {documento.tipo: documento for documento in pedido.documentos.all()}
     lista = []
-    for tipo, regra in pares:
+    for tipo, regra in documentos_e_regras(pedido):
         dados = dados_do_documento(tipo)
         lista.append({
             "tipo": tipo,
             "nome": dados["nome"],
             "descricao": dados["descricao"],
             "acao": dados["acao"],
-            "regra": citar(regra, "documentos_exigidos"),
+            "regra": regra,
             "enviado": enviados.get(tipo),
         })
     return lista
@@ -111,14 +99,27 @@ def concluir_envio(pedido, autor):
     parecer devolve o pedido para a verificação, citando a regra que exige o
     que faltou.
 
+    Se as pessoas de confiança já confirmaram o evento, o pedido segue direto
+    para o parecer (transição 4).
+
     Transition 3: the person answering for the request finishes the submission
     and the request waits for the confirmations.
 
     It requires at least one document. It may finish with something missing:
     the opinion then sends the request back to verification, citing the rule
     that requires what is missing.
+
+    If the trusted people have already confirmed the event, the request goes
+    straight on to the opinion (transition 4).
     """
     _conferir_responsavel(pedido, autor)
     if not DocumentoEnviado.objects.filter(pedido=pedido).exists():
         raise CondicaoNaoAtendida("Envie pelo menos um documento antes de concluir.")
-    return executar(pedido, estados.CONCLUIR_DOCUMENTOS, autor)
+
+    # Trava o caso antes do pedido, na mesma ordem usada ao registrar uma
+    # confirmação. Assim, conclusão e confirmação simultâneas entram em fila.
+    # Locks the case before the request, in the same order used when a
+    # confirmation is recorded. So a simultaneous finish and confirmation queue up.
+    Caso.objects.select_for_update().get(pk=pedido.caso_id)
+    concluido = executar(pedido, estados.CONCLUIR_DOCUMENTOS, autor)
+    return avancar_se_confirmado(concluido)

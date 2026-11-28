@@ -30,4 +30,7 @@ urlpatterns = [
     path("caso/<str:codigo>/pedido/<int:pedido_id>/documento/", views.documento_enviar, name="documento_enviar"),
     path("caso/<str:codigo>/pedido/<int:pedido_id>/concluir/", views.verificacao_concluir,
          name="verificacao_concluir"),
+    # RF4: confirmação do evento pelas pessoas de confiança.
+    # RF4: confirmation of the event by the trusted people.
+    path("caso/<str:codigo>/confirmar/", views.confirmacao, name="confirmacao"),
 ]

@@ -64,6 +64,11 @@
         {% endif %}
         {% if cartao.responde %}
           <p>{{ cartao.proximo_passo }}</p>
+          {% if cartao.aguarda_confirmacoes and cartao.confirmacoes_exigidas %}
+            <p>
+              Confirmações recebidas: <strong>{{ confirmacoes_positivas }} de {{ cartao.confirmacoes_exigidas }}</strong>.
+            </p>
+          {% endif %}
           {% if cartao.mostrar_percentual and not da_equipe %}
             <p>
               Parte indicada para {{ cartao.pedido.beneficiario.nome }}:
@@ -106,7 +111,7 @@
                     <td>{{ registro.nome_de }}</td>
                     <td>{{ registro.nome_para }}</td>
                     <td>{{ registro.nome_acao }}</td>
-                    <td>{{ registro.nome_autor }}</td>
+                    <td>{% if da_equipe %}{{ registro.nome_autor }}{% else %}{{ registro.papel_autor }}{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -118,6 +123,45 @@
   </div>
 
   {% if da_equipe %}
+    <h2>Confirmações das pessoas de confiança</h2>
+    <p class="ajuda">
+      {{ confirmacoes_positivas }} confirmaram e {{ confirmacoes_negativas }} não confirmaram.
+      Cada pessoa responde uma única vez.
+    </p>
+    {% if confirmacao_em_risco %}
+      <div class="erros" role="alert">
+        As pessoas que ainda podem confirmar não são suficientes. O caso precisa da revisão do analista.
+      </div>
+    {% endif %}
+    <div class="rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Pessoa de confiança</th>
+            <th>Resposta</th>
+            <th>Quando</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for linha in confirmacoes %}
+            <tr>
+              <td>{{ linha.pessoa.get_full_name }}</td>
+              {% if linha.resposta %}
+                <td>{% if linha.resposta.confirma %}Confirmou{% else %}Não confirmou{% endif %}</td>
+                <td>{{ linha.resposta.respondida_em|date:"d/m/Y H:i" }}</td>
+                <td>{{ linha.resposta.observacao|default:"Nenhuma" }}</td>
+              {% else %}
+                <td>Pendente</td>
+                <td></td>
+                <td></td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
     <h2>Mensagens deste caso</h2>
     <div class="pilha">
       {% for mensagem in mensagens %}

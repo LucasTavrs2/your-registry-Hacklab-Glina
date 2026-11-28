@@ -14,8 +14,15 @@ from django.views.decorators.http import require_POST
 
 from cartorio import estados
 from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
+from cartorio.confirmacoes import (
+    casos_aguardando_resposta,
+    e_pessoa_de_confianca,
+    responder,
+    situacao_das_confirmacoes,
+)
 from cartorio.demo import GRUPOS, PERFIS_DEMO
-from cartorio.models import Caso, Mensagem, Pedido, Usuario, VersaoCadastro
+from cartorio.exigencias import minimo_de_confirmacoes
+from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
 from cartorio.pedidos import (
     CondicaoNaoAtendida,
@@ -103,6 +110,7 @@ def painel(request):
     """
     contexto = {
         "avisos": Mensagem.objects.filter(destinatario=request.user).select_related("caso"),
+        "aguardando_resposta": casos_aguardando_resposta(request.user),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": request.user.papel in COMUNICANTES,
     }
@@ -408,18 +416,26 @@ def caso(request, codigo):
     registro = get_object_or_404(Caso.objects.select_related("titular", "versao", "comunicado_por"),
                                  codigo=codigo.upper())
     da_equipe = request.user.papel in EQUIPE
+    confirmacoes = situacao_das_confirmacoes(registro)
+    positivas = sum(1 for linha in confirmacoes if linha["resposta"] and linha["resposta"].confirma)
+    negativas = sum(1 for linha in confirmacoes if linha["resposta"] and not linha["resposta"].confirma)
 
     cartoes = []
     for pedido in registro.pedidos.select_related("beneficiario"):
         responde = estados.RESPONSAVEL in vinculos(pedido, request.user)
         if not (da_equipe or responde):
             continue
+        minimo = minimo_de_confirmacoes(pedido)
         cartoes.append({
             "pedido": pedido,
             "responde": responde,
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
             "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
             "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            # O beneficiário vê só a contagem das confirmações, nunca quem respondeu.
+            # The beneficiary sees only the confirmation count, never who answered.
+            "aguarda_confirmacoes": pedido.estado == estados.AGUARDANDO_CONFIRMACOES,
+            "confirmacoes_exigidas": minimo[0] if minimo else None,
             "documentos": pedido.documentos.all(),
             # O percentual só aparece para o beneficiário depois da prova de identidade.
             # The percentage is only shown to the beneficiary after the identity check.
@@ -428,12 +444,19 @@ def caso(request, codigo):
         })
     if not cartoes:
         raise Http404("Caso não encontrado.")
+    maior_exigencia = max((cartao["confirmacoes_exigidas"] or 0 for cartao in cartoes), default=0)
 
     contexto = {
         "caso": registro,
         "cartoes": cartoes,
         "da_equipe": da_equipe,
         "mensagens": registro.mensagens.all() if da_equipe else [],
+        "confirmacoes": confirmacoes if da_equipe else [],
+        "confirmacoes_positivas": positivas,
+        "confirmacoes_negativas": negativas,
+        # Se as pessoas que ainda podem confirmar não bastam, a equipe precisa agir.
+        # If the people who can still confirm are not enough, the staff must act.
+        "confirmacao_em_risco": len(confirmacoes) - negativas < maior_exigencia,
     }
     return render(request, "cartorio/caso.html", contexto)
 
@@ -488,6 +511,10 @@ def recebi_aviso(request):
             estados.RESPONSAVEL in vinculos(pedido, request.user) for pedido in registro.pedidos.all()
         ):
             return redirect("caso", codigo=registro.codigo)
+        # A pessoa de confiança que digita o código vai para a tela de confirmação.
+        # A trusted person who types the code goes to the confirmation screen.
+        if registro is not None and e_pessoa_de_confianca(registro, request.user):
+            return redirect("confirmacao", codigo=registro.codigo)
         erro = AVISO_NAO_LOCALIZADO
     return render(request, "cartorio/recebi_aviso.html", {"codigo": codigo, "erro": erro})
 
@@ -561,3 +588,45 @@ def verificacao_concluir(request, codigo, pedido_id):
         # No document submitted, or the request already left verification.
         return redirect("verificacao", codigo=pedido.caso.codigo, pedido_id=pedido.pk)
     return redirect("caso", codigo=pedido.caso.codigo)
+
+
+# ---------------------------------------------------------------------------
+# RF4: confirmação do evento por duas de três pessoas de confiança.
+# RF4: confirmation of the event by two out of three trusted people.
+# ---------------------------------------------------------------------------
+
+@login_required
+def confirmacao(request, codigo):
+    """Tela em que a pessoa de confiança confirma ou não o evento. Responde uma vez só.
+
+    Quem não foi indicado no caso recebe "não encontrado". A tela mostra só a
+    resposta da própria pessoa, nunca a das outras.
+
+    Screen where the trusted person confirms the event or not. They answer only once.
+
+    Anyone not named in the case gets "not found". The screen shows only the
+    person's own answer, never the others'.
+    """
+    registro = get_object_or_404(Caso.objects.select_related("titular", "versao"), codigo=codigo.upper())
+    if not e_pessoa_de_confianca(registro, request.user):
+        raise Http404("Caso não encontrado.")
+
+    erro = ""
+    if request.method == "POST":
+        escolha = request.POST.get("resposta", "")
+        if escolha not in ("sim", "nao"):
+            erro = "Escolha uma das duas respostas."
+        else:
+            try:
+                responder(registro, request.user, confirma=(escolha == "sim"),
+                          observacao=request.POST.get("observacao", ""))
+                return redirect("confirmacao", codigo=registro.codigo)
+            except CondicaoNaoAtendida as recusa:
+                erro = str(recusa)
+
+    contexto = {
+        "caso": registro,
+        "minha_resposta": Confirmacao.objects.filter(caso=registro, pessoa=request.user).first(),
+        "erro": erro,
+    }
+    return render(request, "cartorio/confirmacao.html", contexto)

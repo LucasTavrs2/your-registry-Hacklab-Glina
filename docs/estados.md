@@ -38,6 +38,9 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 ## Garantias
 
 - Executado e Encerrado são finais. Por isso a saída só é executada uma vez.
+- A linha 4 só acontece quando o caso tem as confirmações que a regra exige,
+  de pessoas diferentes. A conta é feita junto da máquina de estados, e não
+  na tela.
 - Cada transição fica gravada no histórico do pedido, que não pode ser
   editado nem apagado.
 - O banco de dados recusa um segundo caso em aberto para o mesmo titular.
@@ -46,7 +49,6 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 
 ## O que ainda entra
 
-As condições que dependem de outras tarefas chegam com elas: as duas
-confirmações de pessoas distintas (RF4), a chamada do motor de regras ao
-entrar em parecer, o prazo de contestação (RF10) e as saídas permitidas pelo
-parecer (RF11).
+As condições que dependem de outras tarefas chegam com elas: a chamada do
+motor de regras ao entrar em parecer, o prazo de contestação (RF10) e as
+saídas permitidas pelo parecer (RF11).

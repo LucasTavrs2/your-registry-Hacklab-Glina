@@ -9,6 +9,10 @@
   </span>
   <div class="corpo">{{ mensagem.corpo|linebreaks }}</div>
   {% if mostrar_link %}
-    <a class="botao" href="{% url 'recebi_aviso' %}?codigo={{ mensagem.caso.codigo }}">Abrir o link do aviso</a>
+    {% if mensagem.tipo == "pedido_confirmacao" %}
+      <a class="botao" href="{% url 'confirmacao' mensagem.caso.codigo %}">Abrir o link para responder</a>
+    {% else %}
+      <a class="botao" href="{% url 'recebi_aviso' %}?codigo={{ mensagem.caso.codigo }}">Abrir o link do aviso</a>
+    {% endif %}
   {% endif %}
 </article>

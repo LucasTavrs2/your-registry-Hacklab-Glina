@@ -12,6 +12,22 @@
     no papel de <strong>{{ user.get_papel_display }}</strong>.
   </p>
 
+  {% if aguardando_resposta %}
+    <h2>Aguardando a sua resposta</h2>
+    <div class="pilha">
+      {% for caso in aguardando_resposta %}
+        <section class="cartao mensagem">
+          <strong>Confirmação do falecimento de {{ caso.titular.get_full_name }}</strong>
+          <p>
+            {{ caso.titular.first_name }} indicou você como pessoa de confiança.
+            Precisamos saber se a informação é verdadeira.
+          </p>
+          <a class="botao" href="{% url 'confirmacao' caso.codigo %}">Responder</a>
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {% if avisos %}
     <h2>Avisos que você recebeu</h2>
     <div class="pilha">
@@ -36,6 +52,10 @@
     <p><a class="botao secundario" href="{% url 'recebi_aviso' %}">Recebi um aviso com um código</a></p>
   {% endif %}
   {% if user.papel == "pessoa_confianca" %}
-    <p>Quando um evento for comunicado, o pedido de confirmação aparece aqui.</p>
+    {% if aguardando_resposta %}
+      <p>Responda ao pedido de confirmação que está no alto desta página.</p>
+    {% else %}
+      <p>Nenhum pedido de confirmação aguarda a sua resposta agora.</p>
+    {% endif %}
   {% endif %}
 {% endblock %}

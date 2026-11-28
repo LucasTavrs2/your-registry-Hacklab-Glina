@@ -10,6 +10,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from cartorio import estados as e
+from cartorio.confirmacoes import responder
 from cartorio.models import DocumentoEnviado, Pedido, Usuario
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, executar
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
@@ -185,16 +186,20 @@ def test_pedido_devolvido_pelo_parecer_mantem_os_documentos_e_aceita_os_que_falt
     enviar_documento(cenario.marina, "atestado_obito", marina)
     enviar_documento(cenario.marina, "documento_identidade", marina)
     pedido = concluir_envio(cenario.marina, marina)
-    pedido = executar(pedido, e.CONFIRMAR_EVENTO, cenario.p["otavio"])
+    responder(cenario.caso, cenario.p["otavio"], confirma=True)
+    responder(cenario.caso, cenario.p["livia"], confirma=True)
     pedido = executar(pedido, e.PARECER_PEDE_DOCUMENTOS, detalhe="Falta a prova facial")
 
     assert pedido.estado == e.EM_VERIFICACAO
     assert _enviados(pedido) == ["atestado_obito", "documento_identidade"]
 
+    # As confirmações continuam valendo: ao concluir de novo, o pedido volta direto ao parecer.
+    # The confirmations still stand: on finishing again, the request goes straight back to the opinion.
     enviar_documento(pedido, "prova_facial", marina)
     pedido = concluir_envio(pedido, marina)
-    assert pedido.estado == e.AGUARDANDO_CONFIRMACOES
+    assert pedido.estado == e.EM_PARECER
     assert _enviados(pedido) == DOCUMENTOS_DE_ALVOR
+    assert list(pedido.transicoes.values_list("numero", flat=True)) == [1, 2, 3, 4, 5, 3, 4]
 
 
 def test_depois_de_concluir_nao_envia_mais_documento(cenario):

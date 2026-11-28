@@ -86,3 +86,47 @@ def registrar_avisos(caso):
             corpo=corpo,
         ))
     return mensagens
+
+
+ASSUNTO_CONFIRMACAO = "Pedido de confirmação: precisamos da sua resposta"
+
+CORPO_CONFIRMACAO = """Olá, {primeiro_nome}.
+
+Recebemos a comunicação de que {titular} faleceu. {titular_primeiro_nome} indicou você como pessoa de confiança para dizer se essa informação é verdadeira.
+
+Sua resposta protege a família contra comunicações falsas: nada é liberado sem a confirmação das pessoas que {titular_primeiro_nome} indicou.
+
+Para responder, abra o link desta mensagem. Se você não sabe ou não pode confirmar, diga isso também. É uma resposta válida.
+
+Nunca pedimos senha, transferência ou pagamento por mensagem.
+
+Estrutura de investimento (fictícia)"""
+
+
+def registrar_pedidos_de_confirmacao(caso):
+    """Grava um pedido de confirmação para cada pessoa de confiança do caso (RF4).
+
+    O texto não fala de valores nem de quem são os beneficiários.
+
+    Stores one confirmation request for each trusted person of the case (RF4).
+
+    The text says nothing about amounts or about who the beneficiaries are.
+    """
+    titular = caso.titular
+    mensagens = []
+    for indicada in caso.versao.pessoas_confianca.select_related("usuario"):
+        pessoa = indicada.usuario
+        corpo = CORPO_CONFIRMACAO.format(
+            primeiro_nome=pessoa.first_name,
+            titular=titular.get_full_name(),
+            titular_primeiro_nome=titular.first_name,
+        )
+        mensagens.append(Mensagem.objects.create(
+            caso=caso,
+            tipo=Mensagem.Tipo.PEDIDO_CONFIRMACAO,
+            destinatario=pessoa,
+            nome_destinatario=pessoa.get_full_name(),
+            assunto=ASSUNTO_CONFIRMACAO,
+            corpo=corpo,
+        ))
+    return mensagens
