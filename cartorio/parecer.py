@@ -16,7 +16,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
-from cartorio import estados
+from cartorio import estados, trilha
+from cartorio.auditoria import registrar
 from cartorio.documentos import DOCUMENTOS, nome_do_documento
 from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RevisaoAnalista, Usuario
 from cartorio.pedidos import CondicaoNaoAtendida, executar
@@ -184,6 +185,11 @@ def emitir_parecer(pedido, data_referencia=None):
             entrada=entrada,
             resultado=resultado,
         )
+        # Todo parecer novo vai para a trilha, mesmo quando o pedido continua em parecer.
+        # Every new opinion goes into the trail, even when the request stays at the opinion stage.
+        registrar(trilha.EMITIR_PARECER, pedido=travado,
+                  estado_anterior=travado.estado, estado_novo=travado.estado,
+                  dados={"parecer": parecer.numero, "decisao": parecer.decisao})
     return _aplicar_decisao(travado, parecer)
 
 

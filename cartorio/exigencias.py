@@ -62,3 +62,25 @@ def minimo_de_confirmacoes(pedido):
         return None
     quantidade, regra = exigencias["confirmacoes_minimas"]
     return quantidade, citar(regra, "confirmacoes_minimas")
+
+
+def versao_das_regras(pedido):
+    """Regras que valem para o pedido, com a versão, como "ALV v1.0, BRI v1.0".
+
+    Primeiro o país da estrutura, depois o do beneficiário. País sem arquivo
+    de regra fica de fora, e o texto sai vazio se nenhum dos dois tem regra.
+    É o que a trilha de auditoria grava em cada registro do pedido.
+
+    Rules that apply to the request, with their version, such as "ALV v1.0, BRI v1.0".
+
+    The structure's country first, then the beneficiary's. A country with no
+    rule file is left out, and the text is empty when neither has a rule.
+    This is what the audit trail stores in each record of the request.
+    """
+    regras = carregar_regras()
+    posicao = getattr(pedido.caso.titular, "posicao", None)
+    paises = [posicao.pais_estrutura] if posicao else []
+    if pedido.beneficiario.pais not in paises:
+        paises.append(pedido.beneficiario.pais)
+    return ", ".join(
+        f"{regras[pais]['pais']} v{regras[pais]['versao']}" for pais in paises if pais in regras)

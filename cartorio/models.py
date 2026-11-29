@@ -7,7 +7,7 @@ import secrets
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from cartorio import estados
+from cartorio import estados, trilha
 from cartorio.demo import grupo_do_perfil
 from cartorio.documentos import nome_do_documento
 from cartorio.etapas import tom_do_estado
@@ -498,3 +498,154 @@ class Parecer(RegistroImutavel):
 
     def __str__(self):
         return f"Parecer {self.numero} de {self.pedido.beneficiario.nome}: {self.decisao}"
+
+
+# Decisão do motor de regras em palavras, para o detalhe do registro de auditoria.
+# The rules engine's decision in words, for the audit record's detail.
+_DECISOES_DO_PARECER = {
+    "aprova": "aprovado",
+    "nega": "negado",
+    "pede_documentos": "com pendências",
+}
+
+
+class ConsultaSoDeAcrescimo(models.QuerySet):
+    """Consulta que recusa alterar ou apagar várias linhas de uma vez.
+
+    RegistroImutavel já impede salvar e apagar um registro por vez. Esta
+    consulta fecha o outro caminho que o Django oferece.
+
+    Query that refuses to change or delete several rows at once.
+
+    RegistroImutavel already blocks saving and deleting one record at a time.
+    This query closes the other path Django offers.
+    """
+
+    def update(self, **kwargs):
+        raise RuntimeError("A trilha de auditoria só aceita acréscimo: os registros não são alterados.")
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise RuntimeError("A trilha de auditoria só aceita acréscimo: os registros não são alterados.")
+
+    def delete(self):
+        raise RuntimeError("A trilha de auditoria só aceita acréscimo: os registros não são apagados.")
+
+
+class RegistroAuditoria(RegistroImutavel):
+    """Um registro da trilha de auditoria, com hash encadeado (RF6).
+
+    Há uma única cadeia para o sistema inteiro: cada registro guarda o hash
+    do registro anterior e o próprio hash (ver cartorio/trilha.py). Não tem
+    campo de texto livre, nem nome de pessoa: só códigos e identificadores.
+    Quem grava é cartorio/auditoria.py, e mais ninguém.
+
+    One record of the audit trail, with a chained hash (RF6).
+
+    There is a single chain for the whole system: each record keeps the hash
+    of the previous record and its own hash (see cartorio/trilha.py). It has
+    no free-text field and no person's name: only codes and identifiers.
+    cartorio/auditoria.py writes it, and nothing else does.
+    """
+
+    # Posição na cadeia: 1, 2, 3... Um número pulado mostra que um registro sumiu.
+    # Position in the chain: 1, 2, 3... A skipped number shows that a record is gone.
+    sequencia = models.PositiveBigIntegerField(unique=True)
+    # Vem de quem grava, e não do banco, porque o instante entra no hash.
+    # It comes from the writer, not from the database, because the instant goes into the hash.
+    ocorrido_em = models.DateTimeField()
+    caso = models.ForeignKey(
+        Caso, on_delete=models.PROTECT, related_name="auditoria", null=True, blank=True)
+    pedido = models.ForeignKey(
+        Pedido, on_delete=models.PROTECT, related_name="auditoria", null=True, blank=True)
+    # Em branco quando quem age é o sistema.
+    # Blank when the system is acting.
+    ator = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    # Papel do ator naquele momento, ou "sistema".
+    # The actor's role at that moment, or "sistema".
+    papel = models.CharField(max_length=20)
+    acao = models.CharField(max_length=40)
+    estado_anterior = models.CharField(max_length=30, blank=True)
+    estado_novo = models.CharField(max_length=30, blank=True)
+    # Regras que valiam para o pedido, como "ALV v1.0, BRI v1.0".
+    # Rules that applied to the request, such as "ALV v1.0, BRI v1.0".
+    versao_regra = models.CharField(max_length=60, blank=True)
+    # Só as chaves listadas em cartorio/trilha.py (CHAVES_PERMITIDAS).
+    # Only the keys listed in cartorio/trilha.py (CHAVES_PERMITIDAS).
+    dados = models.JSONField(default=dict, blank=True)
+    hash_anterior = models.CharField(max_length=64)
+    hash_registro = models.CharField(max_length=64, unique=True)
+
+    objects = ConsultaSoDeAcrescimo.as_manager()
+
+    class Meta:
+        ordering = ["sequencia"]
+
+    def conteudo(self):
+        """O que entra no hash deste registro (ver cartorio/trilha.py).
+
+        What goes into this record's hash (see cartorio/trilha.py).
+        """
+        return trilha.montar_conteudo(
+            sequencia=self.sequencia,
+            instante=self.ocorrido_em,
+            caso=self.caso_id,
+            pedido=self.pedido_id,
+            ator=self.ator_id,
+            papel=self.papel,
+            acao=self.acao,
+            estado_anterior=self.estado_anterior,
+            estado_novo=self.estado_novo,
+            versao_regra=self.versao_regra,
+            dados=self.dados,
+        )
+
+    @property
+    def nome_acao(self):
+        nomes = {**dict(estados.ACOES), **dict(trilha.EVENTOS)}
+        return nomes.get(self.acao, self.acao)
+
+    @property
+    def nome_papel(self):
+        if self.papel == trilha.SISTEMA:
+            return "Sistema"
+        return dict(Usuario.Papel.choices).get(self.papel, "Sem papel")
+
+    @property
+    def nome_ator(self):
+        return self.ator.get_full_name() if self.ator else "Sistema"
+
+    @property
+    def nome_estado_anterior(self):
+        return estados.nome_do_estado(self.estado_anterior)
+
+    @property
+    def nome_estado_novo(self):
+        return estados.nome_do_estado(self.estado_novo)
+
+    @property
+    def detalhe(self):
+        # Os dados extras em uma frase curta, para a tela do auditor.
+        # The extra data as a short phrase, for the auditor's screen.
+        dados = self.dados
+        if "documento" in dados:
+            return nome_do_documento(dados["documento"])
+        if "confirma" in dados:
+            return "Confirmou o falecimento" if dados["confirma"] else "Não confirmou"
+        if "parecer" in dados:
+            decisao = _DECISOES_DO_PARECER.get(dados.get("decisao"), dados.get("decisao"))
+            return f"Parecer {dados['parecer']}: {decisao}"
+        if "versao_cadastro" in dados:
+            return f"Versão {dados['versao_cadastro']} do cadastro"
+        if "linha" in dados:
+            return f"Transição {dados['linha']} da tabela de estados"
+        return ""
+
+    @property
+    def hash_curto(self):
+        # Começo do hash, para caber na tabela da tela. O hash inteiro continua no registro.
+        # Start of the hash, to fit the on-screen table. The full hash stays in the record.
+        return self.hash_registro[:12]
+
+    def __str__(self):
+        return f"{self.sequencia}: {self.nome_acao} ({self.nome_papel})"

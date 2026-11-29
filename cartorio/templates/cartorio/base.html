@@ -686,6 +686,9 @@
                 <li><a href="{% url 'casos' %}"{% if atual == "casos" %} aria-current="page"{% elif atual == "caso" %} aria-current="true"{% endif %}>Casos</a></li>
                 <li><a href="{% url 'caixa_saida' %}"{% if atual == "caixa_saida" %} aria-current="page"{% endif %}>Caixa de saída</a></li>
               {% endif %}
+              {% if user.papel == "auditor" %}
+                <li><a href="{% url 'trilha_auditoria' %}"{% if atual == "trilha_auditoria" %} aria-current="page"{% endif %}>Trilha de auditoria</a></li>
+              {% endif %}
             </ul>
           </nav>
         {% endwith %}

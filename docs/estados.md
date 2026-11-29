@@ -47,7 +47,8 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 - A linha 6 só acontece quando o parecer pede a revisão de um analista. A
   revisão entra como dado do caso, e quem decide continua sendo o motor.
 - Cada transição fica gravada no histórico do pedido, que não pode ser
-  editado nem apagado.
+  editado nem apagado, e na trilha de auditoria com hash encadeado (ver
+  [auditoria.md](auditoria.md)).
 - O banco de dados recusa um segundo caso em aberto para o mesmo titular.
 - Alterar o cadastro depois da comunicação não muda o caso, que guarda a
   versão vigente naquele momento.

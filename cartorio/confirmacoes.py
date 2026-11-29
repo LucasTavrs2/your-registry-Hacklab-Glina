@@ -13,7 +13,8 @@ in Alvor and in Brisa), the requests that were waiting move on to the opinion.
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from cartorio import estados
+from cartorio import estados, trilha
+from cartorio.auditoria import registrar
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao
 from cartorio.parecer import emitir_parecer
@@ -117,10 +118,19 @@ def responder(caso, pessoa, confirma, observacao=""):
     if Confirmacao.objects.filter(caso=travado, pessoa=pessoa).exists():
         raise CondicaoNaoAtendida("Você já respondeu sobre este caso. A resposta não pode ser alterada.")
 
+    # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
+    # Locks every request before the first trail record (see cartorio/auditoria.py).
+    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+
     resposta = Confirmacao.objects.create(
         caso=travado, pessoa=pessoa, confirma=bool(confirma), observacao=observacao.strip())
+    # "Não confirmo" também vai para a trilha. A observação escrita pela pessoa fica só na resposta.
+    # "Não confirmo" also goes into the trail. The note the person wrote stays only in the answer.
+    registrar(trilha.RESPONDER_CONFIRMACAO, ator=pessoa, caso=travado,
+              dados={"confirma": resposta.confirma})
 
     if resposta.confirma:
-        for pedido in travado.pedidos.filter(estado=estados.AGUARDANDO_CONFIRMACOES):
-            avancar_se_confirmado(pedido)
+        for pedido in pedidos:
+            if pedido.estado == estados.AGUARDANDO_CONFIRMACOES:
+                avancar_se_confirmado(pedido)
     return resposta

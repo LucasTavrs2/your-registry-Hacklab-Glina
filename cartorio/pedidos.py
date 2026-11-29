@@ -3,7 +3,8 @@
 É o único lugar que muda o estado de um pedido. Cada mudança confere três
 coisas, nesta ordem: a tabela de cartorio/estados.py aceita a ação no estado
 atual, quem disparou tem o vínculo exigido pela tabela, e a transição fica
-gravada no histórico.
+gravada no histórico do pedido e na trilha de auditoria (ver
+cartorio/auditoria.py).
 
 As condições que dependem de dados de outras tarefas (as duas confirmações, o
 prazo de contestação, as saídas permitidas pelo parecer) entram junto com
@@ -14,7 +15,8 @@ Progress of cases and requests (RF7).
 This is the only place that changes a request's state. Each change checks
 three things, in this order: the table in cartorio/estados.py accepts the
 action in the current state, whoever triggered it has the link the table
-requires, and the transition is written to the history.
+requires, and the transition is written to the request history and to the
+audit trail (see cartorio/auditoria.py).
 
 Conditions that depend on data from other tasks (the two confirmations, the
 contestation deadline, the exits allowed by the opinion) arrive with those
@@ -28,6 +30,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from cartorio import estados
+from cartorio.auditoria import registrar_transicao
 from cartorio.cadastro import versao_vigente
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.mensagens import registrar_avisos, registrar_pedidos_de_confirmacao
@@ -107,7 +110,15 @@ def _conferir_autor(linha, vinculos_do_autor):
 
 
 def _registrar(pedido, linha, autor, detalhe=""):
-    return RegistroTransicao.objects.create(
+    """Grava a transição no histórico do pedido e, em seguida, na trilha de auditoria.
+
+    As duas gravações estão na mesma operação de banco: ou ficam as duas, ou nenhuma.
+
+    Writes the transition to the request history and then to the audit trail.
+
+    Both writes are in the same database operation: either both stay, or neither.
+    """
+    transicao = RegistroTransicao.objects.create(
         pedido=pedido,
         numero=linha.numero,
         de=linha.de,
@@ -116,6 +127,8 @@ def _registrar(pedido, linha, autor, detalhe=""):
         autor=autor,
         detalhe=detalhe,
     )
+    registrar_transicao(transicao)
+    return transicao
 
 
 @transaction.atomic
@@ -336,7 +349,10 @@ def cancelar_caso(caso, autor, motivo):
     if travado.cancelado_em is not None:
         raise CondicaoNaoAtendida("Este caso já foi cancelado.")
 
-    em_andamento = [pedido for pedido in travado.pedidos.all() if not pedido.finalizado]
+    # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
+    # Locks every request before the first trail record (see cartorio/auditoria.py).
+    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+    em_andamento = [pedido for pedido in pedidos if not pedido.finalizado]
     if not em_andamento:
         raise CondicaoNaoAtendida("Não há pedido em andamento neste caso.")
     for pedido in em_andamento:

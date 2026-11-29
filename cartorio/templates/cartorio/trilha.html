@@ -1,0 +1,126 @@
+{% extends "cartorio/base.html" %}
+
+{# RF6: trilha de auditoria, para o auditor. Mostra a conferência do hash encadeado e os registros. #}
+{# RF6: audit trail, for the auditor. It shows the chained-hash check and the records. #}
+
+{% block titulo %}Trilha de auditoria - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <div class="titulo-pagina">
+    <div>
+      <h1>Trilha de auditoria</h1>
+      {% if resultado.problemas %}
+        <span class="selo selo-erro"><svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>Com problemas</span>
+      {% else %}
+        <span class="selo selo-ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>Íntegra</span>
+      {% endif %}
+    </div>
+  </div>
+  <p class="lead">
+    Tudo o que acontece em um caso vira um registro aqui, e nenhum registro é
+    editado ou apagado. Cada um guarda o hash do anterior: se alguém mexer em
+    um registro direto no banco de dados, a conferência abaixo acusa.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  <h2>Conferência</h2>
+  {% if resultado.problemas %}
+    <div class="erros" role="alert">
+      <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+      <div>
+        <strong>A conferência achou {{ resultado.problemas|length }} problema{{ resultado.problemas|length|pluralize }}.</strong>
+        <ul>
+          {% for problema in resultado.problemas %}
+            <li>{% if problema.sequencia %}Registro {{ problema.sequencia }}: {% endif %}{{ problema.texto }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+  <section class="cartao estreita" aria-label="Resultado da conferência">
+    <dl class="dados">
+      <div>
+        <dt>Situação</dt>
+        <dd>
+          {% if resultado.problemas %}
+            A trilha foi alterada fora do sistema.
+          {% else %}
+            Trilha íntegra: nenhum registro foi alterado ou apagado.
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Registros</dt>
+        <dd class="num">{{ resultado.total }}</dd>
+      </div>
+      <div>
+        <dt>Último hash</dt>
+        <dd><code translate="no">{{ resultado.ultimo_hash }}</code></dd>
+      </div>
+    </dl>
+    <p class="meta">
+      A conferência é refeita toda vez que esta página abre. O comando
+      <code translate="no">python manage.py verificar_trilha</code> faz a mesma conta.
+    </p>
+  </section>
+
+  <h2>Registros</h2>
+  {% if resultado.total > limite %}
+    <p class="meta">Aparecem os {{ limite }} registros mais recentes, de {{ resultado.total }}. A conferência acima cobre todos.</p>
+  {% endif %}
+  <div class="rolagem">
+    <table>
+      <caption class="so-leitor">Registros da trilha de auditoria, do mais recente para o mais antigo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Nº</th>
+          <th scope="col">Quando</th>
+          <th scope="col">Caso e pedido</th>
+          <th scope="col">Quem</th>
+          <th scope="col">Ação</th>
+          <th scope="col">De</th>
+          <th scope="col">Para</th>
+          <th scope="col">Regras</th>
+          <th scope="col">Começo do hash</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for registro in registros %}
+          <tr>
+            <td class="num">{{ registro.sequencia }}</td>
+            <td class="num"><time datetime="{{ registro.ocorrido_em|date:'c' }}">{{ registro.ocorrido_em|date:"d/m/Y H:i:s" }}</time></td>
+            <td>
+              <div class="linhas-separadas">
+                {% if registro.caso %}
+                  <a class="num" href="{% url 'caso' registro.caso.codigo %}" translate="no">{{ registro.caso.codigo }}</a>
+                {% else %}
+                  <span>Sem caso</span>
+                {% endif %}
+                {% if registro.pedido %}<span class="meta">Pedido de {{ registro.pedido.beneficiario.nome }}</span>{% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="linhas-separadas">
+                <span>{{ registro.nome_ator }}</span>
+                {% if registro.ator %}<span class="meta">{{ registro.nome_papel }}</span>{% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="linhas-separadas">
+                <strong>{{ registro.nome_acao }}</strong>
+                {% if registro.detalhe %}<span class="meta">{{ registro.detalhe }}</span>{% endif %}
+              </div>
+            </td>
+            <td>{% if registro.estado_novo %}{{ registro.nome_estado_anterior }}{% endif %}</td>
+            <td>{% if registro.estado_novo %}{{ registro.nome_estado_novo }}{% endif %}</td>
+            <td class="num">{{ registro.versao_regra }}</td>
+            <td><code translate="no">{{ registro.hash_curto }}</code></td>
+          </tr>
+        {% empty %}
+          <tr><td class="sem-dados" colspan="9">Nenhum registro ainda. O primeiro aparece quando um cadastro é alterado ou um falecimento é comunicado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

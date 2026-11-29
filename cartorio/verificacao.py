@@ -13,7 +13,8 @@ opinion will check, and a new country changes the list with no code change.
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from cartorio import estados
+from cartorio import estados, trilha
+from cartorio.auditoria import registrar
 from cartorio.confirmacoes import avancar_se_confirmado
 from cartorio.documentos import PROVA_DE_IDENTIDADE, dados_do_documento
 from cartorio.exigencias import documentos_e_regras
@@ -86,8 +87,14 @@ def enviar_documento(pedido, tipo, autor):
     if tipo not in {item["tipo"] for item in documentos_exigidos(travado)}:
         raise CondicaoNaoAtendida("Este documento não é exigido neste pedido.")
 
-    documento, _ = DocumentoEnviado.objects.get_or_create(
+    documento, criado = DocumentoEnviado.objects.get_or_create(
         pedido=travado, tipo=tipo, defaults={"enviado_por": autor})
+    if criado:
+        # O envio não muda o estado do pedido, mas fica na trilha de auditoria.
+        # The submission does not change the request state, but it goes into the audit trail.
+        registrar(trilha.ENVIAR_DOCUMENTO, ator=autor, pedido=travado,
+                  estado_anterior=travado.estado, estado_novo=travado.estado,
+                  dados={"documento": tipo})
     return documento
 
 

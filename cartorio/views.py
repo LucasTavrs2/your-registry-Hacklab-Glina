@@ -15,6 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from cartorio import estados
+from cartorio.auditoria import verificar
 from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
 from cartorio.confirmacoes import (
     casos_aguardando_resposta,
@@ -25,7 +26,7 @@ from cartorio.confirmacoes import (
 from cartorio.demo import PAPEIS_DEMO, PERFIS_DEMO
 from cartorio.etapas import etapas_do_pedido, resumo_das_etapas
 from cartorio.exigencias import minimo_de_confirmacoes
-from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, Usuario, VersaoCadastro
+from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, RegistroAuditoria, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
 from cartorio.parecer import (
     aguarda_revisao,
@@ -52,6 +53,10 @@ LINHAS_BENEFICIARIOS = 5
 # Papéis da equipe da estrutura de investimento, que acompanham todos os casos.
 # Roles of the investment structure staff, who follow every case.
 EQUIPE = ("assessor", "analista", "auditor")
+
+# Quantos registros a tela da trilha de auditoria mostra, dos mais recentes para os mais antigos.
+# How many records the audit trail screen shows, from the most recent to the oldest.
+REGISTROS_NA_TELA = 200
 
 # Quem pode comunicar um evento pela tela.
 # Who can report an event from the screen.
@@ -589,6 +594,24 @@ def caixa_saida(request):
     """
     mensagens = Mensagem.objects.select_related("caso", "destinatario")
     return render(request, "cartorio/caixa_saida.html", {"mensagens": mensagens})
+
+
+@papel_exigido("auditor")
+def trilha_auditoria(request):
+    """Trilha de auditoria, para o auditor: o resultado da conferência e os registros (RF6).
+
+    A conferência roda a cada abertura da página, sobre a trilha inteira.
+
+    Audit trail, for the auditor: the check result and the records (RF6).
+
+    The check runs every time the page opens, over the whole trail.
+    """
+    registros = (
+        RegistroAuditoria.objects.select_related("caso", "pedido__beneficiario", "ator")
+        .order_by("-sequencia")[:REGISTROS_NA_TELA]
+    )
+    contexto = {"resultado": verificar(), "registros": registros, "limite": REGISTROS_NA_TELA}
+    return render(request, "cartorio/trilha.html", contexto)
 
 
 def recebi_aviso(request):

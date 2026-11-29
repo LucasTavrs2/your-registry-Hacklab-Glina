@@ -111,6 +111,14 @@
             </div>
           </li>
         {% endif %}
+        {% if user.papel == "auditor" %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Confira se algum registro foi alterado ou apagado e leia tudo o que aconteceu, em ordem.</p>
+              <a class="botao secundario" href="{% url 'trilha_auditoria' %}">Ver a trilha de auditoria</a>
+            </div>
+          </li>
+        {% endif %}
         {% if pode_comunicar %}
           <li>
             <div class="opcao sem-rotulo">

@@ -14,6 +14,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
 
+from cartorio import trilha
+from cartorio.auditoria import registrar
 from cartorio.models import Beneficiario, PessoaConfianca, Usuario, VersaoCadastro
 
 TOTAL_PESSOAS_CONFIANCA = 3
@@ -140,4 +142,7 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
         )
     for pessoa in pessoas_confianca:
         PessoaConfianca.objects.create(versao=versao, usuario=pessoa)
+    # A trilha guarda só o número da versão. Os nomes e percentuais ficam na própria versão.
+    # The trail keeps only the version number. Names and percentages stay in the version itself.
+    registrar(trilha.ALTERAR_CADASTRO, ator=criada_por, dados={"versao_cadastro": versao.numero})
     return versao
