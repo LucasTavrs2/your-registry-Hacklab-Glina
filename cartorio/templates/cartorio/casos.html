@@ -3,48 +3,60 @@
 {# Lista de casos para a equipe da estrutura de investimento. #}
 {# List of cases for the investment structure staff. #}
 
-{% block titulo %}Casos · Cartório Digital{% endblock %}
+{% block titulo %}Casos - Your Registry{% endblock %}
 
-{% block conteudo %}
-  <h1>Casos</h1>
+{% block cabecalho %}
+  <div class="titulo-pagina">
+    <div><h1>Casos</h1></div>
+    {% if user.papel == "assessor" %}
+      <a class="botao" href="{% url 'comunicar_evento' %}">Comunicar um falecimento</a>
+    {% endif %}
+  </div>
   <p class="lead">
     Cada caso começa quando um falecimento é comunicado. Dentro dele, cada
     beneficiário tem o próprio pedido, que anda de forma independente.
   </p>
+{% endblock %}
 
-  {% if user.papel == "assessor" %}
-    <p><a class="botao" href="{% url 'comunicar_evento' %}">Comunicar um falecimento</a></p>
-  {% endif %}
-
+{% block conteudo %}
   <h2>Todos os casos</h2>
   <div class="rolagem">
     <table>
+      <caption class="so-leitor">Todos os casos</caption>
       <thead>
         <tr>
-          <th>Código</th>
-          <th>Titular</th>
-          <th>Comunicado em</th>
-          <th>Comunicado por</th>
-          <th>Pedidos</th>
-          <th>Situação</th>
+          <th scope="col">Código</th>
+          <th scope="col">Titular</th>
+          <th scope="col">Comunicado em</th>
+          <th scope="col">Comunicado por</th>
+          <th scope="col">Pedidos</th>
+          <th scope="col">Situação</th>
         </tr>
       </thead>
       <tbody>
         {% for caso in casos %}
           <tr>
-            <td><a href="{% url 'caso' caso.codigo %}">{{ caso.codigo }}</a></td>
-            <td>{{ caso.titular.get_full_name }}</td>
-            <td>{{ caso.comunicado_em|date:"d/m/Y H:i" }}</td>
+            <td class="num"><a href="{% url 'caso' caso.codigo %}" translate="no">{{ caso.codigo }}</a></td>
+            <td><strong>{{ caso.titular.get_full_name }}</strong></td>
+            <td class="num"><time datetime="{{ caso.comunicado_em|date:'c' }}">{{ caso.comunicado_em|date:"d/m/Y H:i" }}</time></td>
             <td>{{ caso.comunicado_por.get_full_name }}</td>
             <td>
-              {% for pedido in caso.pedidos.all %}
-                {{ pedido.beneficiario.nome }}: {{ pedido.get_estado_display }}{% if not forloop.last %}<br>{% endif %}
-              {% endfor %}
+              <div class="linhas-separadas">
+                {% for pedido in caso.pedidos.all %}
+                  <div>{{ pedido.beneficiario.nome }}: <span class="selo selo-{{ pedido.tom }}">{{ pedido.get_estado_display }}</span></div>
+                {% endfor %}
+              </div>
             </td>
-            <td>{% if caso.cancelado_em %}Cancelado{% else %}Em aberto{% endif %}</td>
+            <td>
+              {% if caso.cancelado_em %}
+                <span class="selo">Cancelado</span>
+              {% else %}
+                <span class="selo selo-andamento">Em aberto</span>
+              {% endif %}
+            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">Nenhum caso aberto até agora.</td></tr>
+          <tr><td class="sem-dados" colspan="6">Nenhum caso aberto até agora. Um caso aparece aqui quando um falecimento é comunicado.</td></tr>
         {% endfor %}
       </tbody>
     </table>

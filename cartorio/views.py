@@ -23,6 +23,7 @@ from cartorio.confirmacoes import (
     situacao_das_confirmacoes,
 )
 from cartorio.demo import PAPEIS_DEMO, PERFIS_DEMO
+from cartorio.etapas import etapas_do_pedido, resumo_das_etapas
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
@@ -85,6 +86,9 @@ def inicio(request):
                 "descricao": descricao,
                 "perfis": perfis,
                 "unico": perfis[0] if len(perfis) == 1 else None,
+                # A tela de entrada separa a equipe da estrutura dos clientes e da família.
+                # The entry screen separates the structure's staff from clients and family.
+                "equipe": codigo in EQUIPE,
             })
 
     pedido = request.GET.get("papel", "")
@@ -519,6 +523,10 @@ def caso(request, codigo):
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
             "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
             "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            # Trilho de etapas do pedido e a frase que resume a posição nele.
+            # Step track of the request and the sentence that sums up the position on it.
+            "etapas": etapas_do_pedido(pedido.estado),
+            "etapas_resumo": resumo_das_etapas(pedido.estado),
             # O beneficiário vê só a contagem das confirmações, nunca quem respondeu.
             # The beneficiary sees only the confirmation count, never who answered.
             "aguarda_confirmacoes": pedido.estado == estados.AGUARDANDO_CONFIRMACOES,

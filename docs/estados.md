@@ -64,6 +64,24 @@ conferido depois: a mesma entrada, com as mesmas regras, dá o mesmo resultado.
 - Falta revisão do analista ou representante: o pedido fica em parecer até a
   pendência ser resolvida.
 
+## Etapas mostradas na tela
+
+A tela resume os nove estados em seis etapas, para a pessoa saber em que ponto
+o pedido está. A tradução fica em `cartorio/etapas.py` e não muda a tabela de
+transições.
+
+| Etapa | Estados |
+|---|---|
+| 1. Aviso | Evento comunicado |
+| 2. Verificação | Em verificação |
+| 3. Confirmações | Aguardando confirmações |
+| 4. Parecer | Em parecer |
+| 5. Contestação | Prazo de contestação, Revisão humana |
+| 6. Escolha | Aguardando escolha |
+
+Pedido executado mostra as seis etapas concluídas. Pedido encerrado não mostra
+o trilho, só o selo com o estado.
+
 ## O que ainda entra
 
 O prazo de contestação com relógio (RF10) e as saídas permitidas pelo parecer

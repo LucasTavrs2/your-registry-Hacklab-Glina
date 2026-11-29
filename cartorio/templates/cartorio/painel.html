@@ -1,88 +1,133 @@
 {% extends "cartorio/base.html" %}
 
-{# Painel do perfil que entrou: avisos recebidos e ações do papel. #}
-{# Dashboard of the signed-in profile: notices received and the role's actions. #}
+{# Painel do perfil que entrou: o que aguarda a pessoa, os avisos recebidos e as ações do papel. #}
+{# Dashboard of the signed-in profile: what awaits the person, the notices received and the role's actions. #}
 
-{% block titulo %}Painel · Cartório Digital{% endblock %}
+{% block titulo %}Painel - Your Registry{% endblock %}
 
-{% block conteudo %}
-  {% if troca %}
-    <div class="troca papel-{{ user.papel }}" role="status">
-      {% if troca.anterior %}
-        <strong>Perfil trocado.</strong>
-        Você saiu de {{ troca.anterior }} e agora é
-        <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
-        Daqui em diante, as telas mostram só o que {{ user.first_name }} pode ver e fazer.
-      {% else %}
-        <strong>Você entrou.</strong>
-        Agora você é <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
-        As telas mostram só o que {{ user.first_name }} pode ver e fazer.
-      {% endif %}
-    </div>
-  {% endif %}
+{% block cabecalho %}
   <h1>Olá, {{ user.first_name }}</h1>
   <p class="lead">
     Este é o painel de <strong>{{ user.get_full_name }}</strong>,
     no papel de <strong>{{ user.get_papel_display }}</strong>.
   </p>
+{% endblock %}
 
-  {% if aguardando_resposta %}
-    <h2>Aguardando a sua resposta</h2>
-    <div class="pilha">
-      {% for caso in aguardando_resposta %}
-        <section class="cartao mensagem">
-          <strong>Confirmação do falecimento de {{ caso.titular.get_full_name }}</strong>
-          <p>
-            {{ caso.titular.first_name }} indicou você como pessoa de confiança.
-            Precisamos saber se a informação é verdadeira.
-          </p>
-          <a class="botao" href="{% url 'confirmacao' caso.codigo %}">Responder</a>
-        </section>
-      {% endfor %}
-    </div>
-  {% endif %}
-
-  {% if aguardando_revisao %}
-    <h2>Pedidos aguardando a sua revisão</h2>
-    <div class="pilha">
-      {% for pedido in aguardando_revisao %}
-        <section class="cartao mensagem">
-          <strong>{{ pedido.beneficiario.nome }} · {{ pedido.caso.codigo }}</strong>
-          <p>A regra do país exige a revisão de um analista antes do parecer final.</p>
-          <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
-        </section>
-      {% endfor %}
-    </div>
-  {% endif %}
-
-  {% if avisos %}
-    <h2>Avisos que você recebeu</h2>
-    <div class="pilha">
-      {% for mensagem in avisos %}
-        {% include "cartorio/_mensagem.html" with mostrar_link=True %}
-      {% endfor %}
-    </div>
-  {% endif %}
-
-  <h2>O que você pode fazer</h2>
-  {% if user.papel == "titular" %}
-    <p><a class="botao" href="{% url 'cadastro' %}">Ver meu cadastro de beneficiários</a></p>
-  {% endif %}
-  {% if da_equipe %}
-    <p><a class="botao" href="{% url 'casos' %}">Acompanhar os casos</a></p>
-    <p><a class="botao secundario" href="{% url 'caixa_saida' %}">Ver a caixa de saída simulada</a></p>
-  {% endif %}
-  {% if pode_comunicar %}
-    <p><a class="botao secundario" href="{% url 'comunicar_evento' %}">Comunicar um falecimento</a></p>
-  {% endif %}
-  {% if user.papel == "beneficiario" or user.papel == "representante" %}
-    <p><a class="botao secundario" href="{% url 'recebi_aviso' %}">Recebi um aviso com um código</a></p>
-  {% endif %}
-  {% if user.papel == "pessoa_confianca" %}
-    {% if aguardando_resposta %}
-      <p>Responda ao pedido de confirmação que está no alto desta página.</p>
-    {% else %}
-      <p>Nenhum pedido de confirmação aguarda a sua resposta agora.</p>
+{% block conteudo %}
+  <div class="estreita">
+    {% if troca %}
+      <div class="troca" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+        <div>
+          {% if troca.anterior %}
+            <strong>Perfil trocado.</strong>
+            Você saiu de {{ troca.anterior }} e agora é
+            <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+            Daqui em diante, as telas mostram só o que {{ user.first_name }} pode ver e fazer.
+          {% else %}
+            <strong>Você entrou.</strong>
+            Agora você é <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+            As telas mostram só o que {{ user.first_name }} pode ver e fazer.
+          {% endif %}
+        </div>
+      </div>
     {% endif %}
-  {% endif %}
+
+    {% if aguardando_resposta %}
+      <h2>Aguardando a sua resposta</h2>
+      <ul class="opcoes">
+        {% for caso in aguardando_resposta %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">Confirmação do falecimento de {{ caso.titular.get_full_name }}</h3>
+                <p>
+                  {{ caso.titular.first_name }} indicou você como pessoa de confiança.
+                  Precisamos saber se a informação é verdadeira.
+                </p>
+              </div>
+              <a class="botao" href="{% url 'confirmacao' caso.codigo %}">Responder</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if aguardando_revisao %}
+      <h2>Pedidos aguardando a sua revisão</h2>
+      <ul class="opcoes">
+        {% for pedido in aguardando_revisao %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ pedido.beneficiario.nome }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ pedido.caso.codigo }}</span></span>
+                <p>A regra do país exige a revisão de um analista antes do parecer final.</p>
+              </div>
+              <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if avisos %}
+      <h2>Avisos que você recebeu</h2>
+      <div class="pilha">
+        {% for mensagem in avisos %}
+          {% include "cartorio/_mensagem.html" with mostrar_link=True %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <h2>O que você pode fazer</h2>
+    {% if user.papel == "pessoa_confianca" %}
+      {% if aguardando_resposta %}
+        <p>Responda ao pedido de confirmação que está no alto desta página.</p>
+      {% else %}
+        <p class="vazio">Nenhum pedido de confirmação aguarda a sua resposta agora.</p>
+      {% endif %}
+    {% else %}
+      <ul class="opcoes">
+        {% if user.papel == "titular" %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Confira quem você indicou, os percentuais e as versões anteriores.</p>
+              <a class="botao secundario" href="{% url 'cadastro' %}">Ver meu cadastro de beneficiários</a>
+            </div>
+          </li>
+        {% endif %}
+        {% if da_equipe %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Veja cada caso aberto e em que etapa está o pedido de cada beneficiário.</p>
+              <a class="botao secundario" href="{% url 'casos' %}">Acompanhar os casos</a>
+            </div>
+          </li>
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Leia o que o sistema teria enviado por e-mail ou celular. Nada sai de verdade.</p>
+              <a class="botao secundario" href="{% url 'caixa_saida' %}">Ver a caixa de saída simulada</a>
+            </div>
+          </li>
+        {% endif %}
+        {% if pode_comunicar %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Abra um caso ao saber que um titular faleceu. A informação ainda passa por confirmação.</p>
+              <a class="botao secundario" href="{% url 'comunicar_evento' %}">Comunicar um falecimento</a>
+            </div>
+          </li>
+        {% endif %}
+        {% if user.papel == "beneficiario" or user.papel == "representante" %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <p>Informe o código da mensagem para ver do que se trata e o que acontece a seguir.</p>
+              <a class="botao secundario" href="{% url 'recebi_aviso' %}">Recebi um aviso com um código</a>
+            </div>
+          </li>
+        {% endif %}
+      </ul>
+    {% endif %}
+  </div>
 {% endblock %}

@@ -3,54 +3,83 @@
 {# RF4: a pessoa de confiança confirma ou não o evento. Responde uma vez só. #}
 {# RF4: the trusted person confirms the event or not. They answer only once. #}
 
-{% block titulo %}Confirmação · Cartório Digital{% endblock %}
+{% block titulo %}Confirmação - Your Registry{% endblock %}
 
-{% block conteudo %}
+{% block cabecalho %}
   <h1>Confirmação do falecimento de {{ caso.titular.get_full_name }}</h1>
   <p class="lead">
     {{ caso.titular.first_name }} indicou você como pessoa de confiança. Recebemos a
     comunicação de que {{ caso.titular.first_name }} faleceu e precisamos saber, por você,
     se essa informação é verdadeira.
   </p>
+{% endblock %}
 
-  <h2>Por que pedimos isso</h2>
-  <ul class="lista">
-    <li>Sua resposta protege a família contra comunicações falsas.</li>
-    <li>Nada é liberado sem a confirmação das pessoas que {{ caso.titular.first_name }} indicou.</li>
-    <li>As pessoas indicadas respondem em separado. Você não vê a resposta das outras, e elas não veem a sua.</li>
-  </ul>
+{% block conteudo %}
+  <div class="texto">
+    <h2>Por que pedimos isso</h2>
+    <ul class="lista">
+      <li>Sua resposta protege a família contra comunicações falsas.</li>
+      <li>Nada é liberado sem a confirmação das pessoas que {{ caso.titular.first_name }} indicou.</li>
+      <li>As pessoas indicadas respondem em separado. Você não vê a resposta das outras, e elas não veem a sua.</li>
+    </ul>
 
-  <h2>Sua resposta</h2>
-  {% if erro %}
-    <div class="erros" role="alert">{{ erro }}</div>
-  {% endif %}
-
-  {% if minha_resposta %}
-    <p>
-      Você respondeu em {{ minha_resposta.respondida_em|date:"d/m/Y H:i" }}:
-      <strong>{% if minha_resposta.confirma %}confirmo o falecimento{% else %}não confirmo{% endif %}</strong>.
-    </p>
-    {% if minha_resposta.observacao %}
-      <p>Sua observação: {{ minha_resposta.observacao }}</p>
-    {% endif %}
-    <p class="ajuda">A resposta fica registrada e não pode ser alterada. Obrigado por responder.</p>
-  {% elif caso.cancelado_em %}
-    <p>Este caso foi cancelado. Não é preciso responder.</p>
-  {% else %}
-    <form method="post">
-      {% csrf_token %}
-      <label for="observacao">Observação (opcional)</label>
-      <textarea id="observacao" name="observacao" rows="3"></textarea>
-      <p class="ajuda">
-        Se quiser, conte como você soube. Se não sabe ou não pode confirmar, responda
-        "Não confirmo": é uma resposta válida. Depois de enviada, a resposta não pode ser alterada.
-      </p>
-      <div class="acoes">
-        <button type="submit" name="resposta" value="sim">Confirmo o falecimento</button>
-        <button type="submit" name="resposta" value="nao" class="secundario">Não confirmo</button>
+    <h2>Sua resposta</h2>
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
       </div>
-    </form>
-  {% endif %}
+    {% endif %}
 
-  <p><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+    {% if minha_resposta %}
+      <div class="cartao">
+        <span class="selo justo{% if minha_resposta.confirma %} selo-ok{% endif %}">Resposta registrada</span>
+        <p>
+          Você respondeu em <time class="num" datetime="{{ minha_resposta.respondida_em|date:'c' }}">{{ minha_resposta.respondida_em|date:"d/m/Y H:i" }}</time>:
+          <strong>{% if minha_resposta.confirma %}confirmo o falecimento{% else %}não confirmo{% endif %}</strong>.
+        </p>
+        {% if minha_resposta.observacao %}
+          <p>Sua observação: {{ minha_resposta.observacao }}</p>
+        {% endif %}
+        <p class="meta">A resposta fica registrada e não pode ser alterada. Obrigado por responder.</p>
+      </div>
+    {% elif caso.cancelado_em %}
+      <p class="vazio">Este caso foi cancelado. Não é preciso responder.</p>
+    {% else %}
+      <div class="cartao">
+        <form method="post">
+          {% csrf_token %}
+          <div class="empilhados">
+            {# A resposta não pode ser alterada: marcar e depois enviar evita o clique errado. #}
+            {# The answer cannot be changed: picking and then sending avoids a wrong click. #}
+            <fieldset class="escolha" aria-describedby="ajuda-resposta">
+              <legend>O que você responde</legend>
+              <label class="marcar">
+                <input type="radio" name="resposta" value="sim" required>
+                <span>Confirmo o falecimento</span>
+              </label>
+              <label class="marcar">
+                <input type="radio" name="resposta" value="nao" required>
+                <span>Não confirmo</span>
+              </label>
+              <p class="ajuda" id="ajuda-resposta">
+                Se não sabe ou não pode confirmar, responda “Não confirmo”: é uma resposta válida.
+                Depois de enviada, a resposta não pode ser alterada.
+              </p>
+            </fieldset>
+            <div>
+              <label for="observacao">Observação (opcional)</label>
+              <textarea id="observacao" name="observacao" rows="3" autocomplete="off" aria-describedby="ajuda-observacao"></textarea>
+              <p class="ajuda" id="ajuda-observacao">Se quiser, conte como você soube.</p>
+            </div>
+          </div>
+          <div class="acoes">
+            <button type="submit">Enviar a resposta</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+
+    <p class="voltar"><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+  </div>
 {% endblock %}

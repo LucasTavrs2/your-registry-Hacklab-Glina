@@ -3,48 +3,63 @@
 {# RF2: página para quem recebeu um aviso e talvez não soubesse do investimento. #}
 {# RF2: page for someone who got a notice and may not have known about the investment. #}
 
-{% block titulo %}Recebi um aviso · Cartório Digital{% endblock %}
+{% block titulo %}Recebi um aviso - Your Registry{% endblock %}
 
-{% block conteudo %}
+{% block cabecalho %}
   <h1>Recebi um aviso</h1>
   <p class="lead">
     Se você recebeu uma mensagem desta estrutura de investimento com um código,
     esta página explica o que ela significa e o que acontece a seguir.
   </p>
+{% endblock %}
 
-  <h2>O que está acontecendo</h2>
-  <ul class="lista">
-    <li>Alguém comunicou que uma pessoa próxima de você faleceu. Essa informação ainda vai ser confirmada.</li>
-    <li>Essa pessoa tinha um investimento e deixou registrado que parte dele deve ir para você, ou para alguém que você representa.</li>
-    <li>É possível que você não soubesse disso. Isso é comum.</li>
-  </ul>
+{% block conteudo %}
+  <div class="colunas">
+    <div class="principal texto">
+      <h2>O que está acontecendo</h2>
+      <ul class="lista">
+        <li>Alguém comunicou que uma pessoa próxima de você faleceu. Essa informação ainda vai ser confirmada.</li>
+        <li>Essa pessoa tinha um investimento e deixou registrado que parte dele deve ir para você, ou para alguém que você representa.</li>
+        <li>É possível que você não soubesse disso. Isso é comum.</li>
+      </ul>
 
-  <h2>O que vamos pedir</h2>
-  <ul class="lista">
-    <li>Que você prove quem é e envie alguns documentos.</li>
-    <li>No final, que escolha o que fazer com a parte que couber a você.</li>
-  </ul>
+      <h2>O que vamos pedir</h2>
+      <ul class="lista">
+        <li>Que você prove quem é e envie alguns documentos.</li>
+        <li>No final, que escolha o que fazer com a parte que couber a você.</li>
+      </ul>
 
-  <h2>O que nunca pedimos</h2>
-  <ul class="lista">
-    <li>Senha, transferência ou pagamento.</li>
-    <li>Pressa. Você não precisa decidir nada agora.</li>
-  </ul>
-
-  <h2>Informe o código do aviso</h2>
-  {% if erro %}
-    <div class="erros" role="alert">{{ erro }}</div>
-  {% endif %}
-  <form method="post">
-    {% csrf_token %}
-    <label for="codigo">Código</label>
-    <input type="text" id="codigo" name="codigo" class="campo-curto" value="{{ codigo }}"
-           placeholder="CASO-XXXXXX" autocomplete="off" required>
-    <div class="acoes">
-      <button type="submit">Continuar</button>
-      {% if not user.is_authenticated %}
-        <a class="botao secundario" href="{% url 'inicio' %}">Escolher um perfil</a>
-      {% endif %}
+      <h2>O que nunca pedimos</h2>
+      <ul class="lista">
+        <li>Senha, transferência ou pagamento.</li>
+        <li>Pressa. Você não precisa decidir nada agora.</li>
+      </ul>
     </div>
-  </form>
+
+    <aside class="lateral">
+      <section class="cartao">
+        <h2>Informe o código do aviso</h2>
+        {% if erro %}
+          <div class="erros" role="alert" data-foco>
+            <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+            <div>{{ erro }}</div>
+          </div>
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <label for="codigo">Código</label>
+          <input type="text" id="codigo" name="codigo" value="{{ codigo }}"
+                 placeholder="CASO-XXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required
+                 aria-describedby="ajuda-codigo">
+          <p class="ajuda" id="ajuda-codigo">O código vem na mensagem que você recebeu.</p>
+          <div class="acoes">
+            <button type="submit">Abrir o aviso</button>
+            {% if not user.is_authenticated %}
+              <a class="botao discreto" href="{% url 'inicio' %}">Escolher um perfil</a>
+            {% endif %}
+          </div>
+        </form>
+      </section>
+    </aside>
+  </div>
 {% endblock %}

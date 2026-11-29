@@ -3,10 +3,25 @@
 {# RF1: uma versão do cadastro, só para leitura. Versões nunca são editadas. #}
 {# RF1: one registration version, read-only. Versions are never edited. #}
 
-{% block titulo %}Versão {{ versao.numero }} · Cartório Digital{% endblock %}
+{% block titulo %}Versão {{ versao.numero }} - Your Registry{% endblock %}
 
-{% block conteudo %}
-  <h1>Versão {{ versao.numero }} do cadastro</h1>
+{% block cabecalho %}
+  <nav aria-label="Você está em">
+    <ol class="migalhas">
+      <li><a href="{% url 'cadastro' %}">Meu cadastro</a></li>
+      <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Versão {{ versao.numero }}</li>
+    </ol>
+  </nav>
+  <div class="titulo-pagina">
+    <div>
+      <h1>Versão {{ versao.numero }} do cadastro</h1>
+      {% if versao.numero == vigente.numero %}
+        <span class="selo selo-ok">Vigente</span>
+      {% else %}
+        <span class="selo">Substituída</span>
+      {% endif %}
+    </div>
+  </div>
   <p class="lead">
     Criada em {{ versao.criada_em|date:"d/m/Y H:i" }}.
     {% if versao.numero == vigente.numero %}
@@ -15,12 +30,15 @@
       Esta versão foi substituída e não vale mais. A vigente é a versão {{ vigente.numero }}.
     {% endif %}
   </p>
+{% endblock %}
+
+{% block conteudo %}
   {% if versao.motivo %}
-    <p><strong>Motivo:</strong> {{ versao.motivo }}</p>
+    <p class="texto"><strong>Motivo:</strong> {{ versao.motivo }}</p>
   {% endif %}
 
   <h2>Beneficiários desta versão</h2>
   {% include "cartorio/_versao.html" with versao=versao %}
 
-  <p><a class="botao secundario" href="{% url 'cadastro' %}">Voltar ao cadastro</a></p>
+  <p class="voltar"><a href="{% url 'cadastro' %}">Voltar ao cadastro</a></p>
 {% endblock %}

@@ -1,34 +1,43 @@
 {# Trecho reutilizado: o parecer mais recente do motor de regras para um pedido. #}
 {# Reused snippet: the latest rules engine opinion for a request. #}
-<div class="parecer">
-  <p>
-    <strong>Parecer {{ parecer.numero }}: {{ parecer.titulo }}</strong>
-    · emitido pelo motor de regras em {{ parecer.emitido_em|date:"d/m/Y H:i" }}
-    · regras aplicadas: {{ parecer.regras }}
+<div class="parecer parecer-{% if parecer.decisao == "aprova" %}ok{% elif parecer.decisao == "nega" %}erro{% else %}andamento{% endif %}">
+  <h4 class="parecer-titulo">
+    {% if parecer.decisao == "aprova" %}
+      <svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>
+    {% elif parecer.decisao == "nega" %}
+      <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+    {% else %}
+      <svg class="icone" aria-hidden="true"><use href="#i-relogio"/></svg>
+    {% endif %}
+    Parecer {{ parecer.numero }}: {{ parecer.titulo }}
+  </h4>
+  <p class="meta">
+    Emitido pelo motor de regras em <time class="num" datetime="{{ parecer.emitido_em|date:'c' }}">{{ parecer.emitido_em|date:"d/m/Y H:i" }}</time>.
+    Regras aplicadas: {{ parecer.regras }}.
   </p>
 
   {% if parecer.pendencias %}
-    <p>O que falta:</p>
+    <p><strong>O que falta</strong></p>
     <ul class="lista">
       {% for pendencia in parecer.pendencias %}
-        <li>{{ pendencia.texto }} <span class="regra">{{ pendencia.regra }}</span></li>
+        <li>{{ pendencia.texto }} <span class="selo selo-contorno">{{ pendencia.regra }}</span></li>
       {% endfor %}
     </ul>
   {% endif %}
 
   {% if parecer.exigencias and parecer.decisao == "aprova" %}
-    <p>
-      Prazo de contestação: {{ parecer.exigencias.prazo_contestacao_dias }} dias.
-      Recebimento: {{ parecer.exigencias.recebimento }}.
-      Saídas permitidas: {{ parecer.exigencias.saidas }}.
-    </p>
+    <ul class="lista">
+      <li>Prazo de contestação: {{ parecer.exigencias.prazo_contestacao_dias }} dias.</li>
+      <li>Recebimento: {{ parecer.exigencias.recebimento }}.</li>
+      <li>Saídas permitidas: {{ parecer.exigencias.saidas }}.</li>
+    </ul>
   {% endif %}
 
   <details>
-    <summary>Por que este resultado</summary>
+    <summary><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Por que este resultado</summary>
     <ul class="lista">
       {% for item in parecer.justificativa %}
-        <li>{{ item.texto }} <span class="regra">{{ item.regra }}</span></li>
+        <li>{{ item.texto }} <span class="selo selo-contorno">{{ item.regra }}</span></li>
       {% endfor %}
     </ul>
   </details>

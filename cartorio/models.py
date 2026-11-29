@@ -10,6 +10,7 @@ from django.db import models
 from cartorio import estados
 from cartorio.demo import grupo_do_perfil
 from cartorio.documentos import nome_do_documento
+from cartorio.etapas import tom_do_estado
 from cartorio.paises import nome_do_pais
 
 
@@ -277,6 +278,12 @@ class Pedido(models.Model):
     @property
     def finalizado(self):
         return self.estado in estados.ESTADOS_FINAIS
+
+    @property
+    def tom(self):
+        # Tom do selo que mostra o estado na tela: andamento, ok ou neutro.
+        # Tone of the badge that shows the state on screen: andamento (ongoing), ok or neutro (neutral).
+        return tom_do_estado(self.estado)
 
     def __str__(self):
         return f"Pedido de {self.beneficiario.nome} no {self.caso.codigo}: {self.get_estado_display()}"

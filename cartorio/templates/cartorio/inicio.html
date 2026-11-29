@@ -3,87 +3,101 @@
 {# Tela de entrada: o avaliador escolhe primeiro o papel e depois a pessoa, sem senha. #}
 {# Entry screen: the evaluator picks the role first and then the person, with no password. #}
 
-{% block conteudo %}
-  {% if desatualizada %}
-    <div class="aviso" role="alert">
-      A página em que você clicou estava desatualizada, porque o perfil mudou depois que ela foi aberta.
-      Nada foi feito. Entre com o perfil que você quer usar e repita a ação.
-    </div>
-  {% endif %}
-  {% if user.is_authenticated %}
-    <div class="aviso" role="status">
-      Você ainda está como <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
-      Ao entrar com outro perfil, este é encerrado.
-      <a href="{% url 'painel' %}">Voltar para o meu painel</a>
-    </div>
-  {% endif %}
-
+{% block cabecalho %}
   {% if escolhido %}
+    <nav aria-label="Você está em">
+      <ol class="migalhas">
+        <li><a href="{% url 'inicio' %}">Papéis</a></li>
+        <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>{{ escolhido.nome }}</li>
+      </ol>
+    </nav>
     <h1>{{ escolhido.nome }}: quem você quer ser?</h1>
     <p class="lead">{{ escolhido.descricao }}</p>
-    <p class="ajuda"><a href="{% url 'inicio' %}">Voltar para a escolha do papel</a></p>
-
-    <h2>Pessoas com este papel</h2>
-    <div class="cartoes">
-      {% for perfil in escolhido.perfis %}
-        <form class="cartao com-papel papel-{{ escolhido.codigo }}" method="post"
-              action="{% url 'entrar_como' perfil.usuario.username %}">
-          {% csrf_token %}
-          <strong>{{ perfil.usuario.get_full_name }}</strong>
-          <span class="papel">{{ perfil.grupo }}</span>
-          <p>{{ perfil.descricao }}</p>
-          <button type="submit">Entrar como {{ perfil.usuario.first_name }}</button>
-        </form>
-      {% endfor %}
-    </div>
   {% else %}
     <h1>Quem você quer ser?</h1>
     <p class="lead">
       Escolha um papel e depois uma pessoa. Todas são fictícias e nenhuma tem senha.
       Cada pessoa vê só o que o papel dela permite, e você pode trocar quando quiser.
     </p>
+  {% endif %}
+{% endblock %}
 
-    <details>
-      <summary>Roteiro sugerido para ver o fluxo completo</summary>
-      <ol class="lista">
-        <li>Entre como <strong>Assessor</strong> (Renato) e comunique o falecimento da Helena Duarte.</li>
-        <li>Entre como <strong>Beneficiário</strong> (Marina), abra o aviso, envie os documentos e conclua.</li>
-        <li>Entre como <strong>Pessoa de confiança</strong> (Otávio e depois Lívia) e confirme o falecimento.</li>
-        <li>Volte como Marina: o pedido aparece com o parecer das regras e o prazo de contestação.</li>
-      </ol>
-    </details>
-
-    <h2>Papéis</h2>
-    <div class="cartoes">
-      {% for papel in papeis %}
-        {% if papel.unico %}
-          <form class="cartao com-papel papel-{{ papel.codigo }}" method="post"
-                action="{% url 'entrar_como' papel.unico.usuario.username %}">
-            {% csrf_token %}
-            <strong>{{ papel.nome }}</strong>
-            <span class="papel">{{ papel.unico.usuario.get_full_name }} · {{ papel.unico.grupo }}</span>
-            <p>{{ papel.descricao }}</p>
-            <button type="submit">Entrar como {{ papel.unico.usuario.first_name }}</button>
-          </form>
-        {% else %}
-          <div class="cartao com-papel papel-{{ papel.codigo }}">
-            <strong>{{ papel.nome }}</strong>
-            <span class="papel">{{ papel.perfis|length }} pessoas</span>
-            <p>{{ papel.descricao }}</p>
-            <span class="nomes">
-              {% for perfil in papel.perfis %}{{ perfil.usuario.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
-            </span>
-            <a class="botao" href="{% url 'inicio' %}?papel={{ papel.codigo }}">Escolher a pessoa</a>
-          </div>
-        {% endif %}
-      {% empty %}
-        <p>Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>
-      {% endfor %}
+{% block conteudo %}
+  {% if desatualizada %}
+    <div class="aviso" role="alert">
+      <svg class="icone" aria-hidden="true"><use href="#i-atencao"/></svg>
+      <div>
+        A página em que você clicou estava desatualizada, porque o perfil mudou depois que ela foi aberta.
+        Nada foi feito. Entre com o perfil que você quer usar e repita a ação.
+      </div>
     </div>
+  {% endif %}
+  {% if user.is_authenticated %}
+    <div class="aviso" role="status">
+      <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+      <div>
+        Você ainda está como <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+        Ao entrar com outro perfil, este é encerrado.
+        <a href="{% url 'painel' %}">Voltar para o meu painel</a>
+      </div>
+    </div>
+  {% endif %}
 
-    <p class="ajuda">
-      Recebeu uma mensagem com um código? Veja o que ela significa em
-      <a href="{% url 'recebi_aviso' %}">Recebi um aviso</a>.
-    </p>
+  {% if escolhido %}
+    <h2>Pessoas com este papel</h2>
+    <ul class="opcoes">
+      {% for perfil in escolhido.perfis %}
+        <li>
+          <form class="opcao" method="post" action="{% url 'entrar_como' perfil.usuario.username %}">
+            {% csrf_token %}
+            <div>
+              <span class="nome">{{ perfil.usuario.get_full_name }}</span>
+              <span class="meta">{{ perfil.grupo }}</span>
+            </div>
+            <p>{{ perfil.descricao }}</p>
+            <button type="submit" class="secundario">Entrar como {{ perfil.usuario.first_name }}</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif papeis %}
+    <div class="colunas">
+      <div class="principal">
+        <h2>Clientes e família</h2>
+        <p class="ajuda">Quem deixa o investimento, quem recebe e quem confirma o falecimento.</p>
+        <ul class="opcoes">
+          {% for papel in papeis %}
+            {% if not papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
+          {% endfor %}
+        </ul>
+
+        <h2>Equipe da estrutura de investimento</h2>
+        <p class="ajuda">Quem comunica o evento, revisa os pedidos e audita o processo.</p>
+        <ul class="opcoes">
+          {% for papel in papeis %}
+            {% if papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+
+      <aside class="lateral">
+        <section class="cartao">
+          <h2>Roteiro para ver o fluxo completo</h2>
+          <ol class="passos">
+            <li><span>Entre como <strong>Assessor</strong> (Renato) e comunique o falecimento da Helena Duarte.</span></li>
+            <li><span>Entre como <strong>Beneficiário</strong> (Marina), abra o aviso, envie os documentos e conclua.</span></li>
+            <li><span>Entre como <strong>Pessoa de confiança</strong> (Otávio e depois Lívia) e confirme o falecimento.</span></li>
+            <li><span>Volte como Marina: o pedido aparece com o parecer das regras e o prazo de contestação.</span></li>
+          </ol>
+        </section>
+        <section class="cartao">
+          <h2>Recebeu uma mensagem com um código?</h2>
+          <p>Veja o que ela significa antes de entrar.</p>
+          <a class="botao secundario justo" href="{% url 'recebi_aviso' %}">Recebi um aviso</a>
+        </section>
+      </aside>
+    </div>
+  {% else %}
+    <p class="vazio">Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>
   {% endif %}
 {% endblock %}
