@@ -25,14 +25,27 @@
     </div>
     <p class="lead">
       Falecimento de {{ caso.titular.get_full_name }} comunicado em
-      {{ caso.comunicado_em|date:"d/m/Y H:i" }}. A informação ainda depende de confirmação.
+      {{ caso.comunicado_em|date:"d/m/Y H:i" }}.
+      {% if caso.cancelado_em %}
+        O caso foi cancelado.
+      {% elif evento_confirmado %}
+        As pessoas de confiança já confirmaram o falecimento.
+      {% else %}
+        A informação ainda depende de confirmação.
+      {% endif %}
     </p>
   {% else %}
     <h1>Seu aviso</h1>
     <p class="lead">
-      Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu.
-      Se for verdade, sentimos muito. Essa informação ainda vai ser confirmada,
-      e você não precisa decidir nada agora.
+      {% if evento_confirmado %}
+        Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu, e as pessoas
+        que {{ caso.titular.first_name }} indicou confirmaram a informação.
+        Sentimos muito pela sua perda. Abaixo está o andamento do seu pedido.
+      {% else %}
+        Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu.
+        Se for verdade, sentimos muito. Essa informação ainda vai ser confirmada,
+        e você não precisa decidir nada agora.
+      {% endif %}
     </p>
     <p class="ajuda">Código do caso: <strong class="num" translate="no">{{ caso.codigo }}</strong></p>
   {% endif %}

@@ -552,6 +552,9 @@ def caso(request, codigo):
         "confirmacoes": confirmacoes if da_equipe else [],
         "confirmacoes_positivas": positivas,
         "confirmacoes_negativas": negativas,
+        # O texto do topo muda quando o caso já reuniu as confirmações que a regra exige.
+        # The text at the top changes once the case has gathered the confirmations the rule requires.
+        "evento_confirmado": maior_exigencia > 0 and positivas >= maior_exigencia,
         # Se as pessoas que ainda podem confirmar não bastam, a equipe precisa agir.
         # If the people who can still confirm are not enough, the staff must act.
         "confirmacao_em_risco": len(confirmacoes) - negativas < maior_exigencia,

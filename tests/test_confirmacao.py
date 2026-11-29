@@ -294,6 +294,33 @@ def test_beneficiario_ve_a_contagem_mas_nao_ve_quem_confirmou(client, cenario):
     assert "Renato" not in pagina
 
 
+def test_texto_do_topo_do_caso_acompanha_as_confirmacoes(client, cenario):
+    endereco = reverse("caso", args=[cenario.caso.codigo])
+
+    # Antes das confirmações, a equipe e a beneficiária leem que a informação ainda depende disso.
+    # Before the confirmations, staff and the beneficiary read that the information still depends on them.
+    client.force_login(cenario.p["renato"])
+    assert "ainda depende de confirmação" in _pagina(client.get(endereco))
+    client.force_login(cenario.p["marina"])
+    assert "ainda vai ser confirmada" in _pagina(client.get(endereco))
+
+    # Uma confirmação ainda não basta: a regra de Alvor pede duas.
+    # One confirmation is not enough yet: the Alvor rule asks for two.
+    responder(cenario.caso, cenario.p["otavio"], confirma=True)
+    assert "ainda vai ser confirmada" in _pagina(client.get(endereco))
+
+    # Com a segunda, o texto deixa de dizer que falta confirmar.
+    # With the second one, the text stops saying confirmation is still missing.
+    responder(cenario.caso, cenario.p["livia"], confirma=True)
+    pagina = _pagina(client.get(endereco))
+    assert "ainda vai ser confirmada" not in pagina
+    assert "confirmaram a informação" in pagina
+    client.force_login(cenario.p["renato"])
+    pagina = _pagina(client.get(endereco))
+    assert "ainda depende de confirmação" not in pagina
+    assert "já confirmaram o falecimento" in pagina
+
+
 def test_equipe_ve_quem_respondeu_e_o_que_esta_pendente(client, cenario):
     responder(cenario.caso, cenario.p["otavio"], confirma=True)
     responder(cenario.caso, cenario.p["livia"], confirma=False, observacao="Falei com ela ontem")
