@@ -639,6 +639,8 @@ class RegistroAuditoria(RegistroImutavel):
             return f"Versão {dados['versao_cadastro']} do cadastro"
         if "linha" in dados:
             return f"Transição {dados['linha']} da tabela de estados"
+        if "rota" in dados:
+            return f"Tentou: {dados['rota']}"
         return ""
 
     @property

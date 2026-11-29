@@ -2,7 +2,8 @@
 
 É o único lugar que muda o estado de um pedido. Cada mudança confere três
 coisas, nesta ordem: a tabela de cartorio/estados.py aceita a ação no estado
-atual, quem disparou tem o vínculo exigido pela tabela, e a transição fica
+atual, quem disparou tem o papel e o vínculo exigidos (ver
+cartorio/papeis.py), e a transição fica
 gravada no histórico do pedido e na trilha de auditoria (ver
 cartorio/auditoria.py).
 
@@ -14,8 +15,9 @@ Progress of cases and requests (RF7).
 
 This is the only place that changes a request's state. Each change checks
 three things, in this order: the table in cartorio/estados.py accepts the
-action in the current state, whoever triggered it has the link the table
-requires, and the transition is written to the request history and to the
+action in the current state, whoever triggered it has the required role and
+link (see cartorio/papeis.py), and the transition is written to the request
+history and to the
 audit trail (see cartorio/auditoria.py).
 
 Conditions that depend on data from other tasks (the two confirmations, the
@@ -29,7 +31,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from cartorio import estados
+from cartorio import estados, papeis
 from cartorio.auditoria import registrar_transicao
 from cartorio.cadastro import versao_vigente
 from cartorio.exigencias import minimo_de_confirmacoes
@@ -100,13 +102,68 @@ def vinculos(pedido, autor):
     return _vinculos(caso.titular, caso.versao, autor, pedido.beneficiario_id)
 
 
-def _conferir_autor(linha, vinculos_do_autor):
-    """Levanta PermissionDenied se nenhum vínculo do autor está na linha da tabela.
+def vinculos_no_caso(caso, autor):
+    """Vínculos de uma pessoa com um caso, sem olhar um pedido específico (ver _vinculos).
 
-    Raises PermissionDenied when none of the author's links is in the table row.
+    Links between a person and a case, without looking at a specific request (see _vinculos).
     """
+    return _vinculos(caso.titular, caso.versao, autor)
+
+
+def _conferir_autor(linha, vinculos_do_autor, autor):
+    """Levanta PermissionDenied se o papel ou o vínculo do autor não serve para a linha da tabela.
+
+    São duas conferências. Primeiro o papel, pela matriz de cartorio/papeis.py.
+    Depois o vínculo com este caso: ter o papel certo não basta para agir no
+    pedido de outra pessoa.
+
+    Raises PermissionDenied when the author's role or link does not fit the table row.
+
+    There are two checks. First the role, through the matrix in
+    cartorio/papeis.py. Then the link to this case: having the right role is
+    not enough to act on someone else's request.
+    """
+    papel = papeis.SISTEMA if autor is None else autor.papel
+    if not papeis.pode(papel, linha.acao):
+        raise PermissionDenied("Este papel não pode fazer esta ação.")
     if not vinculos_do_autor & set(linha.quem):
         raise PermissionDenied("Este perfil não pode fazer esta ação neste pedido.")
+
+
+def conferir_quem_confirma(caso, pessoa):
+    """Separação de funções: quem pede não confirma.
+
+    Quem comunicou o falecimento não pode confirmá-lo, e quem tem a receber
+    no caso (beneficiário ou representante) também não. O cadastro já impede
+    essas combinações; esta conferência vale mesmo que um dado chegue errado
+    ao banco.
+
+    Separation of duties: whoever asks does not confirm.
+
+    Whoever reported the death cannot confirm it, and neither can anyone who
+    stands to receive in the case (beneficiary or representative). The
+    registration already prevents these combinations; this check holds even
+    if wrong data reaches the database.
+    """
+    if pessoa.pk == caso.comunicado_por_id:
+        raise PermissionDenied("Quem comunicou o falecimento não pode confirmá-lo.")
+    if estados.BENEFICIARIO in vinculos_no_caso(caso, pessoa):
+        raise PermissionDenied("Beneficiário ou representante do caso não confirma o falecimento.")
+
+
+def _conferir_separacao(pedido, acao, autor):
+    """Separação de funções nas transições: quem pede não confirma, e quem confirma não executa.
+
+    Separation of duties in the transitions: whoever asks does not confirm,
+    and whoever confirms does not execute.
+    """
+    if autor is None:
+        return
+    if acao == estados.CONFIRMAR_EVENTO:
+        conferir_quem_confirma(pedido.caso, autor)
+    if acao == estados.ESCOLHER_SAIDA and Confirmacao.objects.filter(
+            caso_id=pedido.caso_id, pessoa=autor).exists():
+        raise PermissionDenied("Quem respondeu sobre o falecimento não executa a saída do pedido.")
 
 
 def _registrar(pedido, linha, autor, detalhe=""):
@@ -155,7 +212,7 @@ def abrir_caso(titular, comunicado_por, relato=""):
         raise CondicaoNaoAtendida("Esta pessoa não tem cadastro de beneficiários ativo.")
 
     linha = estados.transicao(estados.NADA, estados.COMUNICAR_EVENTO)
-    _conferir_autor(linha, _vinculos(titular, versao, comunicado_por))
+    _conferir_autor(linha, _vinculos(titular, versao, comunicado_por), comunicado_por)
 
     if Caso.objects.filter(titular=titular, cancelado_em__isnull=True).exists():
         raise CondicaoNaoAtendida("Já existe um caso aberto para este titular.")
@@ -289,7 +346,8 @@ def _aplicar(pedido, acao, autor, detalhe):
     travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
 
     linha = estados.transicao(travado.estado, acao)
-    _conferir_autor(linha, vinculos(travado, autor))
+    _conferir_autor(linha, vinculos(travado, autor), autor)
+    _conferir_separacao(travado, acao, autor)
     if acao == estados.CONFIRMAR_EVENTO:
         _exigir_confirmacoes(travado)
     if acao in DECISAO_EXIGIDA:
@@ -341,7 +399,7 @@ def cancelar_caso(caso, autor, motivo):
     travado = Caso.objects.select_for_update().get(pk=caso.pk)
 
     linha = estados.transicao(estados.EVENTO_COMUNICADO, estados.CANCELAR_CASO)
-    _conferir_autor(linha, _vinculos(travado.titular, travado.versao, autor))
+    _conferir_autor(linha, vinculos_no_caso(travado, autor), autor)
 
     motivo = motivo.strip()
     if not motivo:

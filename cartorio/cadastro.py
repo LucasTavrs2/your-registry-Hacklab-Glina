@@ -14,7 +14,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
 
-from cartorio import trilha
+from cartorio import papeis, trilha
 from cartorio.auditoria import registrar
 from cartorio.models import Beneficiario, PessoaConfianca, Usuario, VersaoCadastro
 
@@ -111,7 +111,7 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     Only the holder changes the registration. If any rule fails, raises
     CadastroInvalido and nothing is written.
     """
-    if criada_por.pk != titular.pk:
+    if criada_por.pk != titular.pk or not papeis.pode(criada_por.papel, trilha.ALTERAR_CADASTRO):
         raise PermissionDenied("Só o titular pode alterar o próprio cadastro.")
 
     erros = validar(titular, beneficiarios, pessoas_confianca)

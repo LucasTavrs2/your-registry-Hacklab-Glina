@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from cartorio import estados
+from cartorio import estados, papeis, trilha
 from cartorio.auditoria import verificar
 from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
 from cartorio.confirmacoes import (
@@ -43,24 +43,21 @@ from cartorio.pedidos import (
     titulares_sem_caso_aberto,
     vinculos,
 )
-from cartorio.permissoes import papel_exigido
+from cartorio.permissoes import acao_exigida, registrar_negado
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
 
 # Quantas linhas de beneficiário o formulário mostra.
 # How many beneficiary rows the form shows.
 LINHAS_BENEFICIARIOS = 5
 
-# Papéis da equipe da estrutura de investimento, que acompanham todos os casos.
-# Roles of the investment structure staff, who follow every case.
-EQUIPE = ("assessor", "analista", "auditor")
+# Papéis da equipe da estrutura de investimento, que acompanham todos os casos (ver cartorio/papeis.py).
+# Roles of the investment structure staff, who follow every case (see cartorio/papeis.py).
+EQUIPE = papeis.EQUIPE
 
 # Quantos registros a tela da trilha de auditoria mostra, dos mais recentes para os mais antigos.
 # How many records the audit trail screen shows, from the most recent to the oldest.
 REGISTROS_NA_TELA = 200
 
-# Quem pode comunicar um evento pela tela.
-# Who can report an event from the screen.
-COMUNICANTES = ("assessor", "beneficiario", "representante")
 
 
 def inicio(request):
@@ -208,7 +205,7 @@ def painel(request):
         "aguardando_revisao": (
             pedidos_aguardando_revisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
-        "pode_comunicar": request.user.papel in COMUNICANTES,
+        "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
     }
     return render(request, "cartorio/painel.html", contexto)
 
@@ -218,7 +215,7 @@ def painel(request):
 # RF1: beneficiary registration, with history.
 # ---------------------------------------------------------------------------
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro(request):
     """Mostra a versão vigente do cadastro do titular e o histórico de versões.
 
@@ -232,7 +229,7 @@ def cadastro(request):
     return render(request, "cartorio/cadastro.html", contexto)
 
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro_versao(request, numero):
     """Mostra uma versão antiga do cadastro, só para leitura.
 
@@ -243,7 +240,7 @@ def cadastro_versao(request, numero):
     return render(request, "cartorio/cadastro_versao.html", {"versao": versao, "vigente": vigente})
 
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro_editar(request):
     """Formulário de alteração: salvar sempre cria uma versão nova.
 
@@ -438,7 +435,7 @@ PROXIMO_PASSO = {
 }
 
 
-@papel_exigido(*COMUNICANTES)
+@acao_exigida(estados.COMUNICAR_EVENTO)
 def comunicar_evento(request):
     """Abre o caso de um titular (transição 1).
 
@@ -475,6 +472,7 @@ def comunicar_evento(request):
             except CondicaoNaoAtendida as recusa:
                 erro = str(recusa)
             except PermissionDenied:
+                registrar_negado(request)
                 erro = TITULAR_NAO_LOCALIZADO
 
     contexto = {
@@ -487,7 +485,7 @@ def comunicar_evento(request):
     return render(request, "cartorio/comunicar.html", contexto)
 
 
-@papel_exigido(*EQUIPE)
+@acao_exigida(papeis.VER_CASOS)
 def casos(request):
     """Lista de todos os casos, para a equipe da estrutura.
 
@@ -546,6 +544,9 @@ def caso(request, codigo):
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
+        # A pessoa recebe "não encontrado", mas a tentativa fica na trilha de auditoria.
+        # The person gets "not found", but the attempt goes into the audit trail.
+        registrar_negado(request, caso=registro)
         raise Http404("Caso não encontrado.")
     maior_exigencia = max((cartao["confirmacoes_exigidas"] or 0 for cartao in cartoes), default=0)
 
@@ -578,6 +579,7 @@ def pedido_iniciar(request, codigo, pedido_id):
     try:
         executar(pedido, estados.INICIAR_VERIFICACAO, request.user)
     except PermissionDenied:
+        registrar_negado(request, pedido=pedido)
         raise Http404("Pedido não encontrado.")
     except estados.TransicaoInvalida:
         # Dois cliques no botão: o pedido já saiu deste estado, e a página só é recarregada.
@@ -586,7 +588,7 @@ def pedido_iniciar(request, codigo, pedido_id):
     return redirect("caso", codigo=codigo.upper())
 
 
-@papel_exigido(*EQUIPE)
+@acao_exigida(papeis.VER_CAIXA_DE_SAIDA)
 def caixa_saida(request):
     """Caixa de saída simulada: tudo o que o sistema teria enviado.
 
@@ -596,7 +598,7 @@ def caixa_saida(request):
     return render(request, "cartorio/caixa_saida.html", {"mensagens": mensagens})
 
 
-@papel_exigido("auditor")
+@acao_exigida(papeis.VER_TRILHA)
 def trilha_auditoria(request):
     """Trilha de auditoria, para o auditor: o resultado da conferência e os registros (RF6).
 
@@ -639,6 +641,10 @@ def recebi_aviso(request):
         # A trusted person who types the code goes to the confirmation screen.
         if registro is not None and e_pessoa_de_confianca(registro, request.user):
             return redirect("confirmacao", codigo=registro.codigo)
+        if registro is not None:
+            # O código existe, mas a pessoa não tem vínculo com o caso: a resposta é a mesma de um código errado.
+            # The code exists, but the person has no link to the case: the answer is the same as for a wrong code.
+            registrar_negado(request, caso=registro)
         erro = AVISO_NAO_LOCALIZADO
     return render(request, "cartorio/recebi_aviso.html", {"codigo": codigo, "erro": erro})
 
@@ -656,6 +662,7 @@ def _pedido_do_responsavel(request, codigo, pedido_id):
     pedido = get_object_or_404(Pedido.objects.select_related("caso", "beneficiario"),
                                pk=pedido_id, caso__codigo=codigo.upper())
     if estados.RESPONSAVEL not in vinculos(pedido, request.user):
+        registrar_negado(request, pedido=pedido)
         raise Http404("Pedido não encontrado.")
     return pedido
 
@@ -733,6 +740,7 @@ def confirmacao(request, codigo):
     """
     registro = get_object_or_404(Caso.objects.select_related("titular", "versao"), codigo=codigo.upper())
     if not e_pessoa_de_confianca(registro, request.user):
+        registrar_negado(request, caso=registro)
         raise Http404("Caso não encontrado.")
 
     erro = ""
@@ -747,6 +755,11 @@ def confirmacao(request, codigo):
                 return redirect("confirmacao", codigo=registro.codigo)
             except CondicaoNaoAtendida as recusa:
                 erro = str(recusa)
+            except PermissionDenied:
+                # Separação de funções: quem comunicou ou tem a receber no caso não confirma.
+                # Separation of duties: whoever reported or stands to receive in the case does not confirm.
+                registrar_negado(request, caso=registro)
+                raise
 
     contexto = {
         "caso": registro,
@@ -762,7 +775,7 @@ def confirmacao(request, codigo):
 # ---------------------------------------------------------------------------
 
 @require_POST
-@papel_exigido("analista")
+@acao_exigida(estados.REGISTRAR_REVISAO)
 def revisao_registrar(request, codigo, pedido_id):
     """Transição 6: a analista registra a revisão e o motor avalia o pedido de novo.
 

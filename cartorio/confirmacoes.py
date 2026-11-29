@@ -13,12 +13,12 @@ in Alvor and in Brisa), the requests that were waiting move on to the opinion.
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from cartorio import estados, trilha
+from cartorio import estados, papeis, trilha
 from cartorio.auditoria import registrar
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao
 from cartorio.parecer import emitir_parecer
-from cartorio.pedidos import CondicaoNaoAtendida, executar
+from cartorio.pedidos import CondicaoNaoAtendida, conferir_quem_confirma, executar
 
 
 def e_pessoa_de_confianca(caso, pessoa):
@@ -113,6 +113,11 @@ def responder(caso, pessoa, confirma, observacao=""):
 
     if not e_pessoa_de_confianca(travado, pessoa):
         raise PermissionDenied("Este perfil não foi indicado como pessoa de confiança neste caso.")
+    if not papeis.pode(pessoa.papel, trilha.RESPONDER_CONFIRMACAO):
+        raise PermissionDenied("Este papel não responde a pedidos de confirmação.")
+    # Quem comunicou o falecimento, ou tem a receber no caso, não confirma.
+    # Whoever reported the death, or stands to receive in the case, does not confirm.
+    conferir_quem_confirma(travado, pessoa)
     if travado.cancelado_em is not None:
         raise CondicaoNaoAtendida("Este caso foi cancelado e não aceita mais respostas.")
     if Confirmacao.objects.filter(caso=travado, pessoa=pessoa).exists():

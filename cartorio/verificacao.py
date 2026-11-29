@@ -13,7 +13,7 @@ opinion will check, and a new country changes the list with no code change.
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from cartorio import estados, trilha
+from cartorio import estados, papeis, trilha
 from cartorio.auditoria import registrar
 from cartorio.confirmacoes import avancar_se_confirmado
 from cartorio.documentos import PROVA_DE_IDENTIDADE, dados_do_documento
@@ -62,6 +62,10 @@ def identidade_provada(pedido):
 
 
 def _conferir_responsavel(pedido, autor):
+    # Primeiro o papel, pela matriz; depois o vínculo com este pedido.
+    # First the role, through the matrix; then the link to this request.
+    if autor is None or not papeis.pode(autor.papel, trilha.ENVIAR_DOCUMENTO):
+        raise PermissionDenied("Este papel não envia documentos.")
     if estados.RESPONSAVEL not in vinculos(pedido, autor):
         raise PermissionDenied("Este perfil não responde por este pedido.")
 

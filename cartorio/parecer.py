@@ -16,10 +16,10 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
-from cartorio import estados, trilha
+from cartorio import estados, papeis, trilha
 from cartorio.auditoria import registrar
 from cartorio.documentos import DOCUMENTOS, nome_do_documento
-from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RevisaoAnalista, Usuario
+from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RevisaoAnalista
 from cartorio.pedidos import CondicaoNaoAtendida, executar
 from motor import avaliar, carregar_regras
 
@@ -206,7 +206,7 @@ def registrar_revisao(pedido, analista, aprovada, justificativa):
     Only the analyst reviews, only when the opinion asks for it, and always
     with a justification. The engine is still the one that approves or denies.
     """
-    if analista is None or analista.papel != Usuario.Papel.ANALISTA:
+    if analista is None or not papeis.pode(analista.papel, estados.REGISTRAR_REVISAO):
         raise PermissionDenied("Só o analista registra a revisão.")
     justificativa = justificativa.strip()
     if not justificativa:

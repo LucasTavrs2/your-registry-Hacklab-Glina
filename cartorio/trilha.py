@@ -39,12 +39,16 @@ ENVIAR_DOCUMENTO = "enviar_documento"
 RESPONDER_CONFIRMACAO = "responder_confirmacao"
 EMITIR_PARECER = "emitir_parecer"
 ALTERAR_CADASTRO = "alterar_cadastro"
+# Tentativa de abrir uma tela ou fazer uma ação sem permissão (ver cartorio/permissoes.py).
+# Attempt to open a screen or perform an action without permission (see cartorio/permissoes.py).
+ACESSO_NEGADO = "acesso_negado"
 
 EVENTOS = [
     (ENVIAR_DOCUMENTO, "Enviar documento"),
     (RESPONDER_CONFIRMACAO, "Responder ao pedido de confirmação"),
     (EMITIR_PARECER, "Emitir parecer"),
     (ALTERAR_CADASTRO, "Alterar o cadastro de beneficiários"),
+    (ACESSO_NEGADO, "Acesso negado"),
 ]
 
 # --- Dados extras / Extra data -----------------------------------------------
@@ -62,6 +66,7 @@ CHAVES_PERMITIDAS = frozenset({
     "parecer",          # número do parecer no pedido / opinion number within the request
     "decisao",          # decisão do motor de regras / decision of the rules engine
     "versao_cadastro",  # número da versão do cadastro / registration version number
+    "rota",             # nome da tela ou ação tentada sem permissão / name of the screen or action attempted without permission
 })
 
 # Um valor de texto é sempre um código curto, como "atestado_obito".

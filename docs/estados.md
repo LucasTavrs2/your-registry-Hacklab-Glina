@@ -28,6 +28,9 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 
 ## Quem é quem
 
+A matriz completa de papel e ação, com a separação de funções, está em
+[permissoes.md](permissoes.md).
+
 - **Responsável pelo pedido:** o próprio beneficiário, ou o representante
   legal quando o beneficiário é menor de idade.
 - **Outro beneficiário:** beneficiário de outro pedido do mesmo caso, ou o

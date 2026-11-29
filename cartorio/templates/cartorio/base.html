@@ -160,7 +160,7 @@
     .pular:focus { top: var(--e3); }
 
     .topo { background: var(--topo); color: var(--topo-texto); }
-    .topo .largura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e6); min-height: 64px; padding-top: var(--e3); padding-bottom: var(--e3); }
+    .topo .largura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e5); min-height: 64px; padding-top: var(--e3); padding-bottom: var(--e3); }
     .topo :focus-visible { outline-color: var(--topo-texto); }
     .marca { display: flex; align-items: center; gap: var(--e3); }
     .marca a { white-space: nowrap; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--topo-texto); text-decoration: none; }
@@ -607,6 +607,14 @@
       .opcao { grid-template-columns: minmax(0, 1fr) auto; }
       .opcao > :first-child { grid-column: 1 / -1; }
     }
+    /* Em tela média o menu desce inteiro para a segunda linha, alinhado à esquerda. */
+    /* Assim a marca e o perfil ficam sempre juntos na primeira linha, e nada cai sozinho para o canto. */
+    /* On medium screens the whole menu drops to the second row, left-aligned. */
+    /* So the brand and the profile always stay together on the first row, and nothing falls alone into a corner. */
+    @media (min-width: 641px) and (max-width: 1180px) {
+      .topo nav { order: 3; flex-basis: 100%; }
+      .topo .menu { margin-left: calc(-1 * var(--e3)); }
+    }
     @media (max-width: 640px) {
       :root { --margem: 20px; }
       h1 { font-size: 1.625rem; }
@@ -687,7 +695,7 @@
                 <li><a href="{% url 'caixa_saida' %}"{% if atual == "caixa_saida" %} aria-current="page"{% endif %}>Caixa de saída</a></li>
               {% endif %}
               {% if user.papel == "auditor" %}
-                <li><a href="{% url 'trilha_auditoria' %}"{% if atual == "trilha_auditoria" %} aria-current="page"{% endif %}>Trilha de auditoria</a></li>
+                <li><a href="{% url 'trilha_auditoria' %}"{% if atual == "trilha_auditoria" %} aria-current="page"{% endif %}>Trilha</a></li>
               {% endif %}
             </ul>
           </nav>
