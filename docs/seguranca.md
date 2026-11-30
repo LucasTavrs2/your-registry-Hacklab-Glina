@@ -51,6 +51,8 @@ python manage.py check --deploy
 - **Entrar e sair não conferem o código de segurança dos formulários.** Os
   perfis são públicos e fictícios, então o código não protegeria nada ali.
   Todas as outras ações conferem.
+- **Sem envio de e-mail.** Os avisos às pessoas aparecem só na tela, na caixa
+  de saída. Nenhuma mensagem sai do sistema.
 - **Banco compartilhado.** Todos os visitantes veem e alteram os mesmos dados
   de demonstração.
 

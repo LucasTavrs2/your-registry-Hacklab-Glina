@@ -52,13 +52,15 @@ if RENDER_HOST:
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
-# Dois avisos do "check --deploy" que não se aplicam a esta hospedagem:
-# W008: o Render já redireciona HTTP para HTTPS antes de o acesso chegar ao Django.
-# W021: a lista de pré-carga de HSTS dos navegadores é para domínio próprio, e o endereço é do Render.
-# Two "check --deploy" warnings that do not apply to this hosting:
-# W008: Render already redirects HTTP to HTTPS before the request reaches Django.
-# W021: the browsers' HSTS preload list is for an owned domain, and the address belongs to Render.
-SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021"]
+# Três avisos do "check --deploy" que não se aplicam a este protótipo:
+# security.W008: o Render já redireciona HTTP para HTTPS antes de o acesso chegar ao Django.
+# security.W021: a lista de pré-carga de HSTS dos navegadores é para domínio próprio, e o endereço é do Render.
+# mail.E001: o protótipo não envia e-mail. Os avisos às pessoas aparecem só na tela, na caixa de saída.
+# Three "check --deploy" warnings that do not apply to this prototype:
+# security.W008: Render already redirects HTTP to HTTPS before the request reaches Django.
+# security.W021: the browsers' HSTS preload list is for an owned domain, and the address belongs to Render.
+# mail.E001: the prototype sends no email. Notices to people appear only on screen, in the outbox.
+SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021", "mail.E001"]
 
 
 # Application definition

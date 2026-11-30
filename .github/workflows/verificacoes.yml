@@ -34,8 +34,8 @@ jobs:
       DATABASE_URL: postgres://postgres@localhost:5432/postgres
       DEBUG: "False"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -58,8 +58,8 @@ jobs:
       # Makes Django turn on the same protections it turns on at the public address.
       RENDER_EXTERNAL_HOSTNAME: exemplo.onrender.com
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
