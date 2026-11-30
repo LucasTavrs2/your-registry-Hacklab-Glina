@@ -39,4 +39,16 @@ urlpatterns = [
     # Revisão do analista, quando a regra do país exige.
     # Analyst review, when the country's rule requires it.
     path("caso/<str:codigo>/pedido/<int:pedido_id>/revisao/", views.revisao_registrar, name="revisao_registrar"),
+    # RF10: contestação dentro do prazo, decisão do analista e relógio de teste do caso.
+    # RF10: contestation within the deadline, the analyst's decision and the case's test clock.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/contestar/", views.contestar_pedido, name="contestar_pedido"),
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/contestacao/", views.contestacao_decidir,
+         name="contestacao_decidir"),
+    path("caso/<str:codigo>/relogio/", views.relogio_adiantar, name="relogio_adiantar"),
+    # RF11: escolha entre portabilidade e resgate, com a conta.
+    # RF11: choice between portability and redemption, with the calculation.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/saida/", views.saida_escolher, name="saida_escolher"),
+    # Reinício dos dados fictícios, só em modo de demonstração.
+    # Reset of the fictional data, only in demo mode.
+    path("reiniciar/", views.reiniciar_demonstracao, name="reiniciar_demonstracao"),
 ]

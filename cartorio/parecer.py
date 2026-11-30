@@ -14,9 +14,8 @@ back to verification. No person picks that result.
 """
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.utils import timezone
 
-from cartorio import estados, papeis, trilha
+from cartorio import estados, papeis, relogio, trilha
 from cartorio.auditoria import registrar
 from cartorio.documentos import DOCUMENTOS, nome_do_documento
 from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RevisaoAnalista
@@ -163,13 +162,15 @@ def emitir_parecer(pedido, data_referencia=None):
     """
     # Trava o caso e depois o pedido, na mesma ordem das outras operações.
     # Locks the case and then the request, in the same order as the other operations.
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
+    caso = Caso.objects.select_for_update().get(pk=pedido.caso_id)
     travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
     if travado.estado != estados.EM_PARECER:
         return travado
 
     regras = carregar_regras()
-    entrada = montar_caso(travado, data_referencia or timezone.localdate())
+    # A data de referência é a do relógio do caso, a mesma que conta o prazo de contestação.
+    # The reference date is the one on the case's clock, the same that counts the contestation deadline.
+    entrada = montar_caso(travado, data_referencia or relogio.hoje(caso))
     # Sem posição ou sem regra do país da estrutura não há o que avaliar: é erro de cadastro.
     # With no position or no rule for the structure's country there is nothing to evaluate: it is a setup error.
     if entrada is None or entrada["pais_estrutura"] not in regras:

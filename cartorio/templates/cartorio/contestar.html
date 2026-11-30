@@ -1,0 +1,65 @@
+{% extends "cartorio/base.html" %}
+
+{# RF10: contestação de um pedido aprovado, dentro do prazo, por outro beneficiário do caso ou pelo assessor. #}
+{# RF10: contestation of an approved request, within the deadline, by another beneficiary of the case or by the advisor. #}
+
+{% block titulo %}Contestar o pedido de {{ pedido.beneficiario.nome }} - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <h1>Contestar o pedido de {{ pedido.beneficiario.nome }}</h1>
+  <p class="lead">
+    O pedido foi aprovado pelas regras. Se você tem um motivo para ele não seguir, registre aqui.
+    O pedido para, e uma analista da equipe decide se aceita ou rejeita a contestação.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="formulario">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    {% if prazo %}
+      <div class="aviso" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-relogio"/></svg>
+        <div>
+          O prazo para contestar vai até
+          <strong class="num">{{ prazo.limite|date:"d/m/Y" }}</strong>. {{ prazo.texto }}.
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="cartao">
+      <form method="post">
+        {% csrf_token %}
+        <div class="empilhados">
+          <div>
+            <label for="motivo">Motivo da contestação</label>
+            <textarea id="motivo" name="motivo" rows="5" required maxlength="{{ tamanho_maximo }}"
+                      autocomplete="off" aria-describedby="ajuda-motivo">{{ motivo }}</textarea>
+            <p class="ajuda" id="ajuda-motivo">
+              Explique o que você contesta e por quê. O motivo é lido pela equipe da estrutura.
+              Quem responde pelo pedido é avisado de que houve uma contestação, mas não lê o motivo.
+            </p>
+          </div>
+
+          <label class="marcar">
+            <input type="checkbox" name="ciente" value="sim" required>
+            <span>
+              Declaro que o motivo é verdadeiro até onde eu sei. Entendo que a contestação fica
+              registrada com o meu nome e que não pode ser alterada nem desfeita depois de enviada.
+            </span>
+          </label>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Registrar a contestação</button>
+          <a class="botao discreto" href="{% url 'caso' caso.codigo %}">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

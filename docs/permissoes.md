@@ -30,6 +30,8 @@ divergir da tabela de estados.
 | Enviar documento |  | sim | sim |  |  |  |  |  |
 | Responder ao pedido de confirmação |  |  |  | sim |  |  |  |  |
 | Emitir parecer |  |  |  |  |  |  |  | sim |
+| Liquidar a saída (simulado) |  |  |  |  |  |  |  | sim |
+| Adiantar o relógio de teste (simulado) |  |  |  |  | sim | sim |  |  |
 | Ver todos os casos |  |  |  |  | sim | sim | sim |  |
 | Ver a caixa de saída simulada |  |  |  |  | sim | sim | sim |  |
 | Ver a trilha de auditoria |  |  |  |  |  |  | sim |  |
@@ -37,13 +39,20 @@ divergir da tabela de estados.
 O que não está na matriz, ninguém faz. Uma conta sem papel, como a de
 administração, não faz nenhuma destas ações.
 
+O relógio de teste só existe em modo de demonstração e só para perfis
+fictícios. O reinício da demonstração fica fora da matriz: é aberto a qualquer
+visitante, como a tela de entrada, e também só existe em modo de demonstração
+(ver [estados.md](estados.md)).
+
 ## Papel e vínculo
 
 Ter o papel certo é só a primeira conferência. A segunda é o vínculo com o
 caso, conferido em `cartorio/pedidos.py`:
 
 - Beneficiário e representante só agem no pedido pelo qual respondem. No
-  pedido de outro beneficiário do mesmo caso, só podem contestar.
+  pedido de outro beneficiário do mesmo caso, só podem contestar, e só dentro
+  do prazo. Um representante de dois beneficiários do mesmo caso não contesta
+  o pedido pelo qual responde.
 - Pessoa de confiança só responde nos casos de quem a indicou.
 - O titular só cancela o próprio caso e só altera o próprio cadastro.
 - Assessor, analista e auditor acompanham todos os casos.

@@ -17,8 +17,11 @@ hash está em `cartorio/trilha.py`, e a gravação e a verificação estão em
 | Envio de um documento simulado | Responsável pelo pedido |
 | Resposta de uma pessoa de confiança, inclusive "não confirmo" | A pessoa de confiança |
 | Parecer emitido pelo motor de regras | Sistema |
+| Liquidação simulada da saída escolhida: portabilidade ou resgate | Sistema |
 | Nova versão do cadastro de beneficiários | Titular |
 | Tentativa recusada por falta de permissão (ver [permissoes.md](permissoes.md)) | Quem tentou |
+| Relógio de teste adiantado, só em modo de demonstração (ver [estados.md](estados.md)) | Assessor ou analista |
+| Demonstração reiniciada, só em modo de demonstração | Quem reiniciou, ou o sistema quando foi um visitante sem perfil |
 
 Uma transição é gravada no histórico do pedido e na trilha na mesma operação
 de banco. Se a transição é desfeita por um erro, o registro dela também é.
@@ -37,17 +40,19 @@ permissão e a pessoa entrou com um perfil, a tentativa fica registrada como
 | Ação | Código da ação, como `concluir_documentos` |
 | Estado anterior e estado novo | Estados do pedido antes e depois |
 | Versão da regra | Regras que valiam para o pedido, como `ALV v1.0, BRI v1.0` |
-| Dados | Só códigos curtos: linha da tabela, tipo do documento, decisão do parecer, tela tentada |
+| Dados | Só códigos curtos: linha da tabela, tipo do documento, decisão do parecer, tela tentada, dias adiantados no relógio de teste, saída executada |
 | Hash anterior e hash do registro | Os dois elos da cadeia |
 
 ## O que não entra na trilha
 
 A trilha não tem campo de texto livre e não guarda nome de pessoa. O campo
-de dados aceita apenas sete chaves, listadas em `cartorio/trilha.py`, e cada
+de dados aceita apenas nove chaves, listadas em `cartorio/trilha.py`, e cada
 valor é um número, um sim ou não, ou um código curto. Qualquer outra chave é
 recusada na gravação. Assim, senha, código de sessão e número de documento
-pessoal não têm por onde entrar. O motivo de um cancelamento e a observação
-de uma pessoa de confiança ficam nos registros próprios, fora da trilha.
+pessoal não têm por onde entrar. O motivo de um cancelamento, a observação
+de uma pessoa de confiança, o motivo de uma contestação, a justificativa da
+analista e os valores de uma saída ficam nos registros próprios, fora da
+trilha.
 
 ## Como o hash é calculado
 
@@ -114,3 +119,6 @@ python manage.py importar_historico
   essa alteração não passe despercebida.
 - A trilha é uma cadeia só para o sistema inteiro. Duas gravações ao mesmo
   tempo entram em fila, uma depois da outra.
+- Em modo de demonstração, o botão "Reiniciar a demonstração" apaga a trilha
+  junto com os casos, e a cadeia recomeça. Com `MODO_DEMONSTRACAO` em `False`,
+  essa função não existe.

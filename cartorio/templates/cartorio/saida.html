@@ -1,0 +1,127 @@
+{% extends "cartorio/base.html" %}
+
+{# RF11: quem responde pelo pedido vê a conta das saídas que o parecer permite e escolhe uma, em dois passos. #}
+{# RF11: the person answering for the request sees the calculation of the exits the opinion allows and picks one, in two steps. #}
+
+{% block titulo %}Escolher a saída - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <h1>Escolher a saída do pedido de {{ pedido.beneficiario.nome }}</h1>
+  <p class="lead">
+    O pedido está liberado. Veja abaixo a conta de cada saída e escolha uma.
+    Este sistema mostra as contas e não recomenda nenhuma delas.
+  </p>
+  <p class="ajuda">
+    Contas feitas na data de <span class="num">{{ contas.data_referencia|date:"d/m/Y" }}</span>,
+    em moeda fictícia. A parte de {{ pedido.beneficiario.nome }} é de
+    <strong>{{ contas.cotas }} cotas</strong>, com valor bruto de <strong class="num">{{ contas.valor_bruto }}</strong>.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="estreita">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    <h2>As duas saídas</h2>
+    <div class="pilha">
+      <section class="cartao em-partes" aria-labelledby="saida-portabilidade">
+        <div class="cartao-cabecalho">
+          <h3 id="saida-portabilidade">Portabilidade</h3>
+          {% if contas.portabilidade.permitida %}
+            <span class="selo selo-contorno">Disponível</span>
+          {% else %}
+            <span class="selo">Não disponível neste pedido</span>
+          {% endif %}
+        </div>
+        <div class="cartao-parte">
+          <p>
+            As <strong>{{ contas.portabilidade.cotas }} cotas</strong> passam para o nome de
+            {{ pedido.beneficiario.nome }}, que assume a posição do titular.
+          </p>
+          <p>Não há penalidade, e nenhum valor é pago agora.</p>
+          {% if not contas.portabilidade.permitida %}
+            <p class="ajuda">O parecer deste pedido não permite a portabilidade.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="cartao em-partes" aria-labelledby="saida-resgate">
+        <div class="cartao-cabecalho">
+          <h3 id="saida-resgate">Resgate</h3>
+          {% if contas.resgate.permitida %}
+            <span class="selo selo-contorno">Disponível</span>
+          {% else %}
+            <span class="selo">Não disponível neste pedido</span>
+          {% endif %}
+        </div>
+        <div class="cartao-parte">
+          {% if contas.resgate.permitida %}
+            <p>
+              As cotas são vendidas e {{ pedido.beneficiario.nome }} recebe o valor líquido,
+              já descontada a penalidade de saída antecipada.
+            </p>
+            {% include "cartorio/_conta_resgate.html" with resgate=contas.resgate %}
+            <p class="ajuda">
+              A penalidade é a do país da estrutura e depende de há quanto tempo o aporte foi feito.
+            </p>
+          {% else %}
+            <p>
+              O parecer deste pedido não permite o resgate. Um beneficiário menor de idade,
+              por exemplo, só pode fazer a portabilidade.
+            </p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <h2>Sua escolha</h2>
+    <div class="cartao">
+      <form method="post">
+        {% csrf_token %}
+        {# A data da conta vai junto: se ela mudar antes da confirmação, a pessoa confere de novo. #}
+        {# The calculation date goes along: if it changes before confirming, the person checks again. #}
+        <input type="hidden" name="referencia" value="{{ contas.referencia }}">
+        <div class="empilhados">
+          {# A escolha não pode ser desfeita: marcar e depois confirmar evita o clique errado. #}
+          {# The choice cannot be undone: ticking and then confirming avoids a wrong click. #}
+          <fieldset class="escolha">
+            <legend>Qual saída você escolhe?</legend>
+            {% if contas.portabilidade.permitida %}
+              <label class="marcar">
+                <input type="radio" name="saida" value="portabilidade" required{% if escolhida == "portabilidade" %} checked{% endif %}>
+                <span>Portabilidade: ficar com as {{ contas.portabilidade.cotas }} cotas</span>
+              </label>
+            {% endif %}
+            {% if contas.resgate.permitida %}
+              <label class="marcar">
+                <input type="radio" name="saida" value="resgate" required{% if escolhida == "resgate" %} checked{% endif %}>
+                <span>Resgate: receber <span class="num">{{ contas.resgate.valor_liquido }}</span></span>
+              </label>
+            {% endif %}
+          </fieldset>
+
+          <label class="marcar">
+            <input type="checkbox" name="ciente" value="sim" required>
+            <span>
+              Conferi as contas. Entendo que a escolha é executada uma única vez, fica registrada
+              com o meu nome e não pode ser alterada depois.
+            </span>
+          </label>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Confirmar a escolha</button>
+          <a class="botao discreto" href="{% url 'caso' caso.codigo %}">Voltar sem escolher</a>
+        </div>
+      </form>
+    </div>
+    <p class="ajuda">
+      A liquidação é simulada: nenhuma cota e nenhum valor mudam de mãos de verdade.
+    </p>
+  </div>
+{% endblock %}

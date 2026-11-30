@@ -24,6 +24,7 @@ from cartorio import papeis, trilha
 from cartorio.auditoria import verificar
 from cartorio.cadastro import criar_versao, versao_vigente
 from cartorio.confirmacoes import responder
+from cartorio.contestacao import vencer_prazos
 from cartorio.models import (
     Beneficiario,
     Caso,
@@ -37,7 +38,8 @@ from cartorio.models import (
 )
 from cartorio.parecer import registrar_revisao
 from cartorio.pedidos import abrir_caso, cancelar_caso, executar
-from cartorio.verificacao import enviar_documento
+from cartorio.saidas import escolher_saida
+from cartorio.verificacao import concluir_envio, enviar_documento
 
 # Um perfil de demonstração para cada papel.
 # One demo profile for each role.
@@ -295,8 +297,18 @@ def test_quem_respondeu_sobre_o_falecimento_nao_executa_a_saida(duarte):
 
 
 def test_quem_nao_respondeu_executa_a_saida_do_proprio_pedido(duarte):
-    Pedido.objects.filter(pk=duarte.marina.pk).update(estado=e.AGUARDANDO_ESCOLHA)
-    assert executar(duarte.marina, e.ESCOLHER_SAIDA, duarte.p["marina"]).estado == e.EXECUTADO
+    # O pedido percorre o caminho inteiro: sem parecer aprovado e sem prazo vencido não há saída.
+    # The request goes the whole way: with no approving opinion and no expired deadline there is no exit.
+    marina = duarte.p["marina"]
+    responder(duarte.caso, duarte.p["otavio"], confirma=True)
+    responder(duarte.caso, duarte.p["livia"], confirma=True)
+    pedido = executar(duarte.marina, e.INICIAR_VERIFICACAO, marina)
+    for tipo in ("atestado_obito", "documento_identidade", "prova_facial"):
+        enviar_documento(pedido, tipo, marina)
+    pedido = concluir_envio(pedido, marina)
+    Caso.objects.filter(pk=duarte.caso.pk).update(dias_adiantados=31)
+    vencer_prazos(duarte.caso)
+    assert escolher_saida(pedido, marina, "portabilidade").estado == e.EXECUTADO
 
 
 # --- Recusas na trilha de auditoria / Refusals in the audit trail ------------

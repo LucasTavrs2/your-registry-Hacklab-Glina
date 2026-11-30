@@ -66,6 +66,10 @@ OUTRAS_ACOES = {
     trilha.ENVIAR_DOCUMENTO: (BENEFICIARIO, REPRESENTANTE),
     trilha.RESPONDER_CONFIRMACAO: (PESSOA_CONFIANCA,),
     trilha.EMITIR_PARECER: (SISTEMA,),
+    trilha.LIQUIDAR_SAIDA: (SISTEMA,),
+    # Só existe em modo de demonstração. O auditor só lê, então não adianta o relógio.
+    # It only exists in demo mode. The auditor only reads, so they do not move the clock.
+    trilha.ADIANTAR_RELOGIO: (ASSESSOR, ANALISTA),
     VER_CASOS: EQUIPE,
     VER_CAIXA_DE_SAIDA: EQUIPE,
     VER_TRILHA: (AUDITOR,),

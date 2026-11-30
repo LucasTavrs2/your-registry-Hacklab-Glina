@@ -41,6 +41,7 @@ python manage.py check --deploy
 | Alteração sem rastro | Trilha de auditoria com hash encadeado (ver [auditoria.md](auditoria.md)) |
 | Senha, sessão ou documento pessoal em registro | A trilha não tem texto livre e recusa chaves fora da lista |
 | Acesso sem criptografia | HTTPS obrigatório, cookies só em HTTPS e HSTS no endereço público |
+| Tela de login administrativa aberta na internet | O painel administrativo do Django não é publicado no site |
 | Segredo no repositório | Chave e endereço do banco só em variáveis de ambiente |
 
 ## Decisões conscientes deste protótipo
@@ -55,6 +56,11 @@ python manage.py check --deploy
   de saída. Nenhuma mensagem sai do sistema.
 - **Banco compartilhado.** Todos os visitantes veem e alteram os mesmos dados
   de demonstração.
+- **Reinício e relógio de teste.** Qualquer visitante pode reiniciar os dados
+  fictícios, o que apaga também a trilha de auditoria, e a equipe pode
+  adiantar a data de um caso. As duas funções só existem com a variável
+  `MODO_DEMONSTRACAO` ligada, que é o padrão deste protótipo. Em um sistema
+  real ela fica `False`, e as duas rotas respondem "não encontrado".
 
 ## O que falta para um sistema real
 

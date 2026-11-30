@@ -32,6 +32,14 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
 
+# Modo de demonstração: liga o relógio de teste dos casos e a tela que reinicia os dados fictícios
+# (ver cartorio/relogio.py e cartorio/demonstracao.py). Este protótipo é a demonstração, então o
+# padrão é ligado. Em um sistema real, a variável MODO_DEMONSTRACAO fica "False".
+# Demo mode: turns on the cases' test clock and the screen that resets the fictional data
+# (see cartorio/relogio.py and cartorio/demonstracao.py). This prototype is the demo, so it is
+# on by default. In a real system, the MODO_DEMONSTRACAO variable is set to "False".
+MODO_DEMONSTRACAO = os.environ.get("MODO_DEMONSTRACAO", "True") == "True"
+
 # No Render, o endereço público do serviço chega nesta variável, preenchida pelo próprio Render.
 # On Render, the service's public address arrives in this variable, set by Render itself.
 RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")

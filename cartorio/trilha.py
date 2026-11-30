@@ -42,6 +42,13 @@ ALTERAR_CADASTRO = "alterar_cadastro"
 # Tentativa de abrir uma tela ou fazer uma ação sem permissão (ver cartorio/permissoes.py).
 # Attempt to open a screen or perform an action without permission (see cartorio/permissoes.py).
 ACESSO_NEGADO = "acesso_negado"
+# Liquidação simulada da saída escolhida: diz o que foi executado (ver cartorio/saidas.py).
+# Simulated settlement of the chosen exit: it says what was executed (see cartorio/saidas.py).
+LIQUIDAR_SAIDA = "liquidar_saida"
+# Os dois eventos abaixo só existem em modo de demonstração (ver cartorio/relogio.py).
+# The two events below only exist in demo mode (see cartorio/relogio.py).
+ADIANTAR_RELOGIO = "adiantar_relogio"
+REINICIAR_DEMONSTRACAO = "reiniciar_demonstracao"
 
 EVENTOS = [
     (ENVIAR_DOCUMENTO, "Enviar documento"),
@@ -49,6 +56,9 @@ EVENTOS = [
     (EMITIR_PARECER, "Emitir parecer"),
     (ALTERAR_CADASTRO, "Alterar o cadastro de beneficiários"),
     (ACESSO_NEGADO, "Acesso negado"),
+    (LIQUIDAR_SAIDA, "Liquidar a saída (simulado)"),
+    (ADIANTAR_RELOGIO, "Adiantar o relógio de teste (simulado)"),
+    (REINICIAR_DEMONSTRACAO, "Reiniciar a demonstração"),
 ]
 
 # --- Dados extras / Extra data -----------------------------------------------
@@ -67,6 +77,8 @@ CHAVES_PERMITIDAS = frozenset({
     "decisao",          # decisão do motor de regras / decision of the rules engine
     "versao_cadastro",  # número da versão do cadastro / registration version number
     "rota",             # nome da tela ou ação tentada sem permissão / name of the screen or action attempted without permission
+    "dias",             # dias adiantados no relógio de teste / days moved on the test clock
+    "saida",            # saída executada: portabilidade ou resgate / exit executed: portability or redemption
 })
 
 # Um valor de texto é sempre um código curto, como "atestado_obito".

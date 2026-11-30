@@ -71,6 +71,24 @@
       </ul>
     {% endif %}
 
+    {% if aguardando_decisao %}
+      <h2>Contestações aguardando a sua decisão</h2>
+      <ul class="opcoes">
+        {% for pedido in aguardando_decisao %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ pedido.beneficiario.nome }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ pedido.caso.codigo }}</span></span>
+                <p>O pedido foi contestado dentro do prazo. Falta você aceitar ou rejeitar a contestação, com justificativa.</p>
+              </div>
+              <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
     {% if avisos %}
       <h2>Avisos que você recebeu</h2>
       <div class="pilha">

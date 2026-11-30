@@ -36,11 +36,15 @@ A matriz completa de papel e ação, com a separação de funções, está em
 - **Outro beneficiário:** beneficiário de outro pedido do mesmo caso, ou o
   representante dele. Ninguém contesta o próprio pedido.
 - **Sistema:** as linhas 5, 7, 8 e 10 não têm botão. Nenhuma pessoa aprova
-  nem nega na mão: quem decide o parecer é o motor de regras.
+  nem nega na mão: quem decide o parecer é o motor de regras. E nenhuma
+  pessoa libera um pedido antes do fim do prazo de contestação.
 
 ## Garantias
 
 - Executado e Encerrado são finais. Por isso a saída só é executada uma vez.
+- A linha 13 só acontece com a saída gravada, com a conta, e só se o parecer
+  permite essa saída. Um beneficiário menor de idade não resgata, nem por uma
+  chamada direta ao sistema.
 - A linha 4 só acontece quando o caso tem as confirmações que a regra exige,
   de pessoas diferentes. A conta é feita junto da máquina de estados, e não
   na tela.
@@ -49,6 +53,9 @@ A matriz completa de papel e ação, com a separação de funções, está em
   pedido sem ele.
 - A linha 6 só acontece quando o parecer pede a revisão de um analista. A
   revisão entra como dado do caso, e quem decide continua sendo o motor.
+- A linha 9 só acontece dentro do prazo e com o motivo gravado. A linha 10
+  só acontece depois do último dia do prazo. As linhas 11 e 12 só acontecem
+  com a decisão do analista gravada, com a justificativa.
 - Cada transição fica gravada no histórico do pedido, que não pode ser
   editado nem apagado, e na trilha de auditoria com hash encadeado (ver
   [auditoria.md](auditoria.md)).
@@ -86,7 +93,81 @@ transições.
 Pedido executado mostra as seis etapas concluídas. Pedido encerrado não mostra
 o trilho, só o selo com o estado.
 
-## O que ainda entra
+## O prazo de contestação
 
-O prazo de contestação com relógio (RF10) e as saídas permitidas pelo parecer
-(RF11) chegam com as tarefas delas.
+Um pedido aprovado não segue direto para a escolha da saída. Ele espera o
+prazo de contestação da regra efetiva: 30 dias em Alvor e 45 em Brisa. Quando
+o beneficiário mora em um país e a estrutura fica em outro, vale o maior prazo.
+
+- **Data-limite.** Quando o parecer aprova, o sistema grava no pedido o último
+  dia em que ele pode ser contestado. O prazo conta em dias corridos e inclui
+  o último dia. A tela mostra a data, quantos dias faltam e a regra citada.
+- **Contestar (linha 9).** Outro beneficiário do mesmo caso, o representante
+  dele ou o assessor pode contestar, com motivo. Ninguém contesta o próprio
+  pedido. Cada pedido recebe no máximo uma contestação, que não pode ser
+  editada nem apagada. Fora do prazo, a contestação é recusada.
+- **Revisão humana (linhas 11 e 12).** Uma analista aceita ou rejeita a
+  contestação, sempre com justificativa. Aceitar encerra o pedido. Rejeitar
+  libera o pedido para a escolha da saída.
+- **Prazo vencido (linha 10).** Sem contestação, o sistema libera o pedido
+  depois do último dia. O comando abaixo faz essa conferência, e um sistema
+  real o rodaria todo dia, por um agendador:
+
+```
+python manage.py vencer_prazos
+```
+
+O outro beneficiário não vê os dados do pedido que pode contestar: só o nome
+do beneficiário, o estado e a data-limite. O motivo da contestação é lido pela
+equipe e por quem contestou. Quem responde pelo pedido é avisado de que houve
+uma contestação e lê a decisão, com a justificativa.
+
+As contas com datas estão em `cartorio/prazos.py`, sem banco. As operações
+estão em `cartorio/contestacao.py`, e as condições de cada linha ficam junto
+da máquina de estados, em `cartorio/pedidos.py`. Os testes estão em
+`tests/test_prazos.py` e `tests/test_contestacao.py`.
+
+## Modo de demonstração
+
+Duas funções existem só para a demonstração, e somem quando a variável
+`MODO_DEMONSTRACAO` vale `False`:
+
+- **Relógio de teste.** O assessor e a analista podem adiantar a data de um
+  caso, para ver um prazo vencer sem esperar os dias. Só muda o que o caso
+  entende por "hoje": nenhuma data já gravada é alterada. A tela marca o
+  relógio como simulado, e cada uso fica na trilha de auditoria.
+- **Reiniciar a demonstração.** O link público é um banco só, usado por todos
+  os visitantes. A tela de entrada tem um botão que apaga os casos e os
+  cadastros e recria as duas famílias fictícias. A trilha de auditoria
+  recomeça, e o primeiro registro da trilha nova diz que houve um reinício.
+  Um sistema real não teria essa função.
+
+## A escolha da saída
+
+Com o pedido liberado, quem responde por ele escolhe entre as saídas que o
+parecer permite. A tela mostra a conta das duas antes da escolha e não
+recomenda nenhuma.
+
+- **Portabilidade.** As cotas do beneficiário passam para o nome dele. Não há
+  penalidade.
+- **Resgate.** As cotas viram valor, com a penalidade de saída antecipada do
+  país da estrutura (item 9 da regra), pela faixa de meses completos desde o
+  aporte. A tela mostra a conta linha a linha: a parte do beneficiário, o
+  valor bruto, a penalidade com a regra citada e o valor líquido.
+- **Quem pode o quê.** O adulto escolhe entre as duas. O menor de idade só tem
+  a portabilidade, feita pelo representante legal.
+- **Dois passos.** A pessoa marca a saída e a declaração, e depois confirma.
+  Se a data mudar entre abrir a tela e confirmar, ela confere a conta de novo.
+- **Uma vez só.** A escolha fica gravada com a conta e não pode ser alterada.
+  O pedido passa a Executado, que é um estado final.
+- **Liquidação simulada.** Nenhuma cota e nenhum valor mudam de mãos de
+  verdade. A ligação com o mercado secundário do Desafio 9 não existe: a saída
+  recebe só um protocolo simulado.
+
+A conta é do motor de regras, em `motor/saida.py`, sem banco e sem relógio. Os
+resgates de [familias.md](familias.md) são conferidos em `tests/test_saida.py`,
+e a execução, em `tests/test_saidas.py`.
+
+A parte do beneficiário é arredondada para baixo, em até quatro casas de
+cota, para a soma das partes nunca passar do total. A penalidade é
+arredondada para o centavo mais próximo.
