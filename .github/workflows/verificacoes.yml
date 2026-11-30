@@ -1,0 +1,81 @@
+# Verificações automáticas a cada push e a cada pull request: testes e segurança.
+# Automatic checks on every push and every pull request: tests and security.
+name: Verificações
+
+on:
+  push:
+    branches: [main, tavares_develop]
+  pull_request:
+
+# O fluxo só lê o repositório. Não publica nem altera nada.
+# The workflow only reads the repository. It publishes and changes nothing.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    services:
+      # Banco descartável, que existe só enquanto os testes rodam. Não tem senha nem dado real.
+      # Throwaway database, which exists only while the tests run. It has no password and no real data.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      DEBUG: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+      # A chave é sorteada a cada execução, para não haver chave nenhuma escrita no repositório.
+      # The key is generated on each run, so that no key at all is written in the repository.
+      - name: Sortear a chave dos testes
+        run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" >> "$GITHUB_ENV"
+      - name: Rodar os testes
+        run: pytest
+
+  seguranca:
+    name: Segurança
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      DEBUG: "False"
+      # Faz o Django ligar as mesmas proteções que liga no endereço público.
+      # Makes Django turn on the same protections it turns on at the public address.
+      RENDER_EXTERNAL_HOSTNAME: exemplo.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Instalar as dependências e as ferramentas de verificação
+        run: pip install -r requirements.txt bandit pip-audit
+      - name: Sortear a chave da verificação
+        run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" >> "$GITHUB_ENV"
+      # Procura falhas conhecidas nas versões exatas das dependências.
+      # Looks for known vulnerabilities in the exact dependency versions.
+      - name: Dependências com falha conhecida (pip-audit)
+        run: pip-audit -r requirements.txt
+      # Procura padrões de risco no código do projeto. Falha a partir de gravidade média.
+      # Looks for risky patterns in the project code. It fails from medium severity up.
+      - name: Padrões de risco no código (Bandit)
+        run: bandit -r cartorio motor config -ll
+      # Confere as configurações de produção do Django. Qualquer aviso reprova.
+      # Checks Django's production settings. Any warning fails the job.
+      - name: Configuração de produção (Django)
+        run: python manage.py check --deploy --fail-level WARNING

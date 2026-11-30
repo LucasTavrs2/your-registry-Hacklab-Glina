@@ -47,6 +47,18 @@ if RENDER_HOST:
     # Session and form cookies only travel over HTTPS.
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Depois da primeira visita, o navegador só aceita falar com este endereço em HTTPS, por 30 dias.
+    # After the first visit, the browser only agrees to talk to this address over HTTPS, for 30 days.
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+# Dois avisos do "check --deploy" que não se aplicam a esta hospedagem:
+# W008: o Render já redireciona HTTP para HTTPS antes de o acesso chegar ao Django.
+# W021: a lista de pré-carga de HSTS dos navegadores é para domínio próprio, e o endereço é do Render.
+# Two "check --deploy" warnings that do not apply to this hosting:
+# W008: Render already redirects HTTP to HTTPS before the request reaches Django.
+# W021: the browsers' HSTS preload list is for an owned domain, and the address belongs to Render.
+SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021"]
 
 
 # Application definition
