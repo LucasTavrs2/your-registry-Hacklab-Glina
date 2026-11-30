@@ -24,6 +24,9 @@ urlpatterns = [
     path("caso/<str:codigo>/", views.caso, name="caso"),
     path("caso/<str:codigo>/pedido/<int:pedido_id>/iniciar/", views.pedido_iniciar, name="pedido_iniciar"),
     path("caixa-de-saida/", views.caixa_saida, name="caixa_saida"),
+    # RF6: trilha de auditoria com hash encadeado, para o auditor.
+    # RF6: audit trail with chained hash, for the auditor.
+    path("trilha/", views.trilha_auditoria, name="trilha_auditoria"),
     # RF3: verificação do beneficiário, com documentos simulados.
     # RF3: beneficiary verification, with simulated documents.
     path("caso/<str:codigo>/pedido/<int:pedido_id>/verificacao/", views.verificacao, name="verificacao"),
@@ -33,4 +36,7 @@ urlpatterns = [
     # RF4: confirmação do evento pelas pessoas de confiança.
     # RF4: confirmation of the event by the trusted people.
     path("caso/<str:codigo>/confirmar/", views.confirmacao, name="confirmacao"),
+    # Revisão do analista, quando a regra do país exige.
+    # Analyst review, when the country's rule requires it.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/revisao/", views.revisao_registrar, name="revisao_registrar"),
 ]

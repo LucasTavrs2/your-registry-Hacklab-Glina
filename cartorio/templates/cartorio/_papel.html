@@ -1,0 +1,31 @@
+{# Trecho reutilizado: uma linha da tela de entrada, com um papel e a ação para entrar. #}
+{# Reused snippet: one row of the entry screen, with a role and the action to sign in. #}
+<li>
+  {% if papel.unico %}
+    <form class="opcao" method="post" action="{% url 'entrar_como' papel.unico.usuario.username %}">
+      {% csrf_token %}
+      <div>
+        <span class="nome">{{ papel.nome }}</span>
+        <span class="meta">{{ papel.unico.usuario.get_full_name }}</span>
+      </div>
+      <p>{{ papel.descricao }}</p>
+      <button type="submit" class="secundario">Entrar como {{ papel.unico.usuario.first_name }}</button>
+    </form>
+  {% else %}
+    <div class="opcao">
+      <div>
+        <span class="nome">{{ papel.nome }}</span>
+        <span class="meta">{{ papel.perfis|length }} pessoas</span>
+      </div>
+      <p>
+        {{ papel.descricao }}
+        <span class="meta">
+          {% for perfil in papel.perfis %}{{ perfil.usuario.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </span>
+      </p>
+      <a class="botao secundario" href="{% url 'inicio' %}?papel={{ papel.codigo }}">
+        <span>Escolher a pessoa<span class="so-leitor"> com o papel de {{ papel.nome }}</span></span>
+      </a>
+    </div>
+  {% endif %}
+</li>

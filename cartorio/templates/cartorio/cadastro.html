@@ -3,18 +3,23 @@
 {# RF1: o titular vê a versão vigente do cadastro e o histórico de versões. #}
 {# RF1: the holder sees the current registration version and the version history. #}
 
-{% block titulo %}Meu cadastro · Cartório Digital{% endblock %}
+{% block titulo %}Meu cadastro - Your Registry{% endblock %}
 
-{% block conteudo %}
-  <h1>Meu cadastro de beneficiários</h1>
+{% block cabecalho %}
+  <div class="titulo-pagina">
+    <div><h1>Meu cadastro de beneficiários</h1></div>
+    <a class="botao" href="{% url 'cadastro_editar' %}">Alterar cadastro</a>
+  </div>
   <p class="lead">
     Você pode alterar quando quiser. Cada alteração cria uma versão nova,
     e as anteriores ficam guardadas no histórico.
   </p>
+{% endblock %}
 
+{% block conteudo %}
   {% if posicao %}
     <h2>Minha posição</h2>
-    <p>
+    <p class="texto">
       {{ posicao.cotas }} cotas a {{ posicao.valor_cota }} cada,
       com aporte em {{ posicao.data_aporte|date:"d/m/Y" }}.
       Estrutura em {{ posicao.nome_pais_estrutura }}.
@@ -26,32 +31,33 @@
     {% include "cartorio/_versao.html" with versao=vigente %}
   {% else %}
     <h2>Versão vigente</h2>
-    <p>Você ainda não indicou beneficiários.</p>
+    <p class="vazio">Você ainda não indicou beneficiários.</p>
   {% endif %}
-
-  <p><a class="botao" href="{% url 'cadastro_editar' %}">Alterar cadastro</a></p>
 
   <h2>Histórico de versões</h2>
   <div class="rolagem">
     <table>
+      <caption class="so-leitor">Histórico de versões</caption>
       <thead>
         <tr>
-          <th>Versão</th>
-          <th>Criada em</th>
-          <th>Motivo</th>
-          <th>Detalhes</th>
+          <th scope="col">Versão</th>
+          <th scope="col">Criada em</th>
+          <th scope="col">Motivo</th>
+          <th scope="col">Detalhes</th>
         </tr>
       </thead>
       <tbody>
         {% for versao in historico %}
           <tr>
-            <td>Versão {{ versao.numero }}{% if versao.numero == vigente.numero %} (vigente){% endif %}</td>
-            <td>{{ versao.criada_em|date:"d/m/Y H:i" }}</td>
+            <td>
+              <strong>Versão {{ versao.numero }}</strong>{% if versao.numero == vigente.numero %} (vigente){% endif %}
+            </td>
+            <td class="num"><time datetime="{{ versao.criada_em|date:'c' }}">{{ versao.criada_em|date:"d/m/Y H:i" }}</time></td>
             <td>{{ versao.motivo|default:"Não informado" }}</td>
             <td><a href="{% url 'cadastro_versao' versao.numero %}">Ver versão {{ versao.numero }}</a></td>
           </tr>
         {% empty %}
-          <tr><td colspan="4">Nenhuma versão registrada.</td></tr>
+          <tr><td class="sem-dados" colspan="4">Nenhuma versão registrada.</td></tr>
         {% endfor %}
       </tbody>
     </table>

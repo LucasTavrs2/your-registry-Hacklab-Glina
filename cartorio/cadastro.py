@@ -14,6 +14,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
 
+from cartorio import papeis, trilha
+from cartorio.auditoria import registrar
 from cartorio.models import Beneficiario, PessoaConfianca, Usuario, VersaoCadastro
 
 TOTAL_PESSOAS_CONFIANCA = 3
@@ -109,7 +111,7 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     Only the holder changes the registration. If any rule fails, raises
     CadastroInvalido and nothing is written.
     """
-    if criada_por.pk != titular.pk:
+    if criada_por.pk != titular.pk or not papeis.pode(criada_por.papel, trilha.ALTERAR_CADASTRO):
         raise PermissionDenied("Só o titular pode alterar o próprio cadastro.")
 
     erros = validar(titular, beneficiarios, pessoas_confianca)
@@ -140,4 +142,7 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
         )
     for pessoa in pessoas_confianca:
         PessoaConfianca.objects.create(versao=versao, usuario=pessoa)
+    # A trilha guarda só o número da versão. Os nomes e percentuais ficam na própria versão.
+    # The trail keeps only the version number. Names and percentages stay in the version itself.
+    registrar(trilha.ALTERAR_CADASTRO, ator=criada_por, dados={"versao_cadastro": versao.numero})
     return versao

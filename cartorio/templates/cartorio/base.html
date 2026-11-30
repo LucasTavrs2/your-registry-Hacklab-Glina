@@ -1,176 +1,896 @@
-{# Estrutura comum de todas as páginas: cabeçalho, conteúdo e rodapé. #}
-{# Common layout of every page: header, content and footer. #}
+{# Estrutura comum de todas as páginas: cabeçalho, título da página, conteúdo e rodapé. #}
+{# Common layout of every page: header, page title, content and footer. #}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}Cartório Digital{% endblock %}</title>
+  <meta name="theme-color" content="#0F172A">
+  {# Marca que o navegador roda JavaScript. Só então o menu do celular fica recolhido atrás do botão. #}
+  {# Flags that the browser runs JavaScript. Only then is the mobile menu collapsed behind the button. #}
+  <script>document.documentElement.className += " js";</script>
+  <title>{% block titulo %}Your Registry{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cpath d='M9 9l7 8 7-8M16 17v7' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    /* Cores e medidas usadas no site inteiro. */
-    /* Colors and sizes used across the whole site. */
+    /* ------------------------------------------------------------------ */
+    /* 1. Medidas e cores do site inteiro. Nenhum componente usa cor solta. */
+    /* 1. Sizes and colours of the whole site. No component uses a raw colour. */
+    /* ------------------------------------------------------------------ */
     :root {
-      --fundo: #f6f4ef;
+      color-scheme: light;
+
+      /* Superfícies e texto. */
+      /* Surfaces and text. */
+      --fundo: #f8fafc;
       --cartao: #ffffff;
-      --texto: #1f2933;
-      --texto-suave: #5b6770;
-      --borda: #d9d4c8;
-      --destaque: #1f5c4d;
-      --aviso-fundo: #fdf3d7;
-      --aviso-texto: #6b4e00;
-      --erro-fundo: #fde8e6;
-      --erro-texto: #8a1c12;
+      --suave: #eef2f7;
+      --texto: #0f172a;
+      --texto-suave: #475569;
+      --borda: #cbd5e1;
+      --linha: #e2e8f0;
+      --campo: #7c8aa0;
+
+      /* Cabeçalho escuro. */
+      /* Dark header. */
+      --topo: #0f172a;
+      --topo-texto: #ffffff;
+      --topo-suave: #cbd5e1;
+      --topo-borda: #64748b;
+
+      /* Ação principal, foco e o único acento, usado só para "em andamento". */
+      /* Primary action, focus and the single accent, used only for "ongoing". */
+      --primaria: #1e3a8a;
+      --primaria-forte: #172b69;
+      --primaria-fundo: #e8edfb;
+      --sobre-primaria: #ffffff;
+      --anel: #1e40af;
+      --acento: #b45309;
+
+      /* Tons de estado: sempre acompanhados de texto, nunca só a cor. */
+      /* State tones: always paired with text, never colour alone. */
+      --ok-fundo: #dcfce7;
+      --ok-borda: #86cfa1;
+      --ok-texto: #166534;
+      --andamento-fundo: #fef3c7;
+      --andamento-borda: #e5b95c;
+      --andamento-texto: #854d0e;
+      --erro-fundo: #fee2e2;
+      --erro-borda: #eda3a3;
+      --erro-texto: #991b1b;
+      --erro: #b91c1c;
+
+      /* Cantos, sombra e movimento. */
+      /* Corners, shadow and motion. */
+      --raio: 8px;
+      --raio-menor: 6px;
+      --sombra: 0 1px 2px rgb(15 23 42 / 0.06);
+      --rapido: 160ms;
+      --curva: cubic-bezier(0.16, 1, 0.3, 1);
+
+      /* Escala de espaços, em passos de 4. */
+      /* Spacing scale, in steps of 4. */
+      --e1: 4px;
+      --e2: 8px;
+      --e3: 12px;
+      --e4: 16px;
+      --e5: 24px;
+      --e6: 32px;
+      --e7: 40px;
+      --margem: 40px;
     }
+
+    /* ------------------------------------------------------------------ */
+    /* 2. Base: texto, títulos, links e o que o navegador desenha sozinho. */
+    /* 2. Base: text, headings, links and what the browser draws by itself. */
+    /* ------------------------------------------------------------------ */
     * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgb(30 58 138 / 0.12); }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1rem;
       line-height: 1.5;
       color: var(--texto);
       background: var(--fundo);
+      accent-color: var(--primaria);
+      caret-color: var(--primaria);
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 24px;
+    ::selection { background: #c7d5f8; color: var(--texto); }
+    h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
+    h1 { margin: 0; font-size: 2rem; line-height: 1.25; letter-spacing: -0.015em; }
+    h2 { margin: var(--e7) 0 var(--e3); font-size: 1.25rem; line-height: 1.4; letter-spacing: -0.005em; }
+    h3, h4 { margin: 0; font-size: 1.0625rem; line-height: 1.4; }
+    p { margin: 0 0 var(--e3); text-wrap: pretty; }
+    strong { font-weight: 600; }
+    a {
+      color: var(--primaria);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+      transition: color var(--rapido) var(--curva);
+    }
+    a:hover { color: var(--texto); text-decoration-thickness: 2px; }
+    code { font-size: 0.875em; padding: 1px 6px; border-radius: 4px; background: var(--suave); }
+    :focus-visible { outline: 2px solid var(--anel); outline-offset: 2px; }
+    :target { scroll-margin-top: var(--e4); }
+    /* Toque: sem o atraso do toque duplo em tudo o que se aperta. */
+    /* Touch: no double-tap delay on anything that can be pressed. */
+    a, button, input, select, textarea, summary, label { touch-action: manipulation; }
+    .so-leitor {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .icone {
+      flex: none;
+      width: 1.125rem;
+      height: 1.125rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .moldes { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* ------------------------------------------------------------------ */
+    /* 3. Estrutura da página: cabeçalho, título, conteúdo, colunas, rodapé. */
+    /* 3. Page structure: header, title, content, columns, footer. */
+    /* ------------------------------------------------------------------ */
+    .largura { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: var(--margem); padding-right: var(--margem); }
+    .pular {
+      position: absolute;
+      left: var(--e4);
+      top: -80px;
+      z-index: 10;
+      padding: var(--e2) var(--e4);
+      border-radius: var(--raio-menor);
       background: var(--cartao);
-      border-bottom: 1px solid var(--borda);
+      color: var(--primaria);
+      font-weight: 500;
     }
-    header a.marca { font-weight: 700; font-size: 18px; color: var(--texto); text-decoration: none; }
-    .selo {
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      background: var(--aviso-fundo);
-      color: var(--aviso-texto);
+    .pular:focus { top: var(--e3); }
+
+    .topo { background: var(--topo); color: var(--topo-texto); }
+    .topo .largura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e5); min-height: 64px; padding-top: var(--e3); padding-bottom: var(--e3); }
+    .topo :focus-visible { outline-color: var(--topo-texto); }
+    .marca { display: flex; align-items: center; gap: var(--e3); }
+    .marca a { white-space: nowrap; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--topo-texto); text-decoration: none; }
+    .menu { display: flex; flex-wrap: wrap; gap: var(--e1); margin: 0; padding: 0; list-style: none; }
+    .menu a {
+      display: block;
+      padding: 6px var(--e3);
+      border-radius: var(--raio-menor);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--topo-suave);
+      text-decoration: none;
+      transition: color var(--rapido) var(--curva), background-color var(--rapido) var(--curva);
     }
-    .sessao { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .menu a:hover { color: var(--topo-texto); background: rgb(255 255 255 / 0.08); }
+    .menu a[aria-current] { color: var(--topo-texto); background: rgb(255 255 255 / 0.14); }
+    .sessao { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3) var(--e4); }
     .sessao form { margin: 0; }
-    main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 48px; }
-    h1 { font-size: 28px; margin: 0 0 8px; }
-    h2 { font-size: 18px; margin: 32px 0 12px; }
-    a { color: var(--destaque); }
-    .lead { color: var(--texto-suave); max-width: 70ch; margin: 0; }
-    .ajuda { color: var(--texto-suave); font-size: 14px; margin: 0 0 12px; }
-    .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
-    .cartao {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin: 0;
-      padding: 16px;
-      background: var(--cartao);
-      border: 1px solid var(--borda);
-      border-radius: 10px;
+    /* Em tela larga a gaveta não existe para o layout: o menu e o perfil ficam direto na linha do cabeçalho. */
+    /* On wide screens the drawer does not exist for layout: the menu and the profile sit directly on the header row. */
+    .gaveta { display: contents; }
+    /* Botão que abre o menu no celular. Só aparece em tela estreita e com JavaScript. */
+    /* Button that opens the menu on phones. It only shows on narrow screens and with JavaScript. */
+    .topo .abre-menu {
+      display: none;
+      align-items: center;
+      gap: var(--e2);
+      min-height: 44px;
+      padding: 6px 10px 6px 6px;
+      background: transparent;
+      border: 1px solid var(--topo-borda);
+      color: var(--topo-texto);
     }
-    .cartao p { margin: 0; flex: 1; font-size: 14px; color: var(--texto-suave); }
-    .papel { font-size: 13px; font-weight: 600; color: var(--destaque); }
+    .topo .abre-menu:hover { background: rgb(255 255 255 / 0.1); border-color: var(--topo-suave); color: var(--topo-texto); }
+    .abre-menu .icone { width: 20px; height: 20px; }
+    .abre-menu[aria-expanded="true"] .icone-abrir, .abre-menu[aria-expanded="false"] .icone-fechar { display: none; }
+    /* Quem está usando o sistema: fica no cabeçalho, em todas as telas. */
+    /* Who is using the system: stays in the header, on every screen. */
+    .quem { display: flex; align-items: center; gap: var(--e3); margin: 0; line-height: 1.3; }
+    .quem .iniciais, .abre-menu .iniciais {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--topo-texto);
+      color: var(--topo);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .abre-menu .iniciais { width: 30px; height: 30px; font-size: 0.75rem; }
+    .quem > span:last-child { min-width: 0; }
+    .quem strong { display: block; font-size: 0.9375rem; }
+    .quem .papel-de { display: block; font-size: 0.8125rem; color: var(--topo-suave); }
+
+    .cabecalho-pagina { background: var(--cartao); border-bottom: 1px solid var(--borda); }
+    .cabecalho-pagina .largura { padding-top: var(--e6); padding-bottom: var(--e6); }
+    .cabecalho-pagina:has(.migalhas) .largura { padding-top: var(--e5); }
+    .titulo-pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e3) var(--e5); }
+    .titulo-pagina > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3) var(--e4); min-width: 0; }
+    .lead { max-width: 68ch; margin: var(--e2) 0 0; font-size: 1.0625rem; color: var(--texto-suave); }
+    .cabecalho-pagina .selo { margin-top: var(--e4); }
+    .titulo-pagina .selo { margin-top: 0; }
+    .migalhas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e2); margin: 0 0 var(--e3); padding: 0; list-style: none; font-size: 0.875rem; color: var(--texto-suave); }
+    .migalhas li { display: flex; align-items: center; gap: var(--e2); }
+    .migalhas .icone { width: 0.875rem; height: 0.875rem; color: var(--campo); }
+
+    main { flex: 1 0 auto; }
+    /* O conteúdo recebe o foco quando alguém usa "Pular para o conteúdo"; ele não é um controle, então não ganha contorno. */
+    /* The content takes focus when someone uses "Skip to content"; it is not a control, so it gets no outline. */
+    main:focus-visible { outline: none; }
+    .corpo { padding-top: var(--e6); padding-bottom: 64px; }
+    .corpo > :first-child, .principal > :first-child, .lateral > :first-child,
+    .texto > :first-child, .estreita > :first-child, .formulario > :first-child { margin-top: 0; }
+    .colunas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--e6); align-items: start; }
+    .principal { min-width: 0; }
+    .lateral { display: grid; gap: var(--e5); }
+    .lateral h2 { margin: 0; font-size: 1.0625rem; }
+    .texto { max-width: 70ch; }
+    .estreita { max-width: 820px; }
+    .pilha { display: grid; gap: var(--e4); }
+    .ajuda { margin: var(--e2) 0 0; font-size: 0.875rem; color: var(--texto-suave); max-width: 70ch; }
+    h2 + .ajuda { margin: calc(var(--e2) * -1) 0 var(--e3); }
+    .lista { margin: 0 0 var(--e3); padding-left: 1.25rem; max-width: 70ch; }
+    .lista li { margin-bottom: var(--e1); }
+    .lista li::marker { color: var(--campo); }
+    .etiquetas { display: flex; flex-wrap: wrap; gap: var(--e2); margin: 0; padding: 0; list-style: none; }
+    .vazio { margin: 0; padding: var(--e5); border: 1px dashed var(--borda); border-radius: var(--raio); color: var(--texto-suave); text-align: center; }
+    .voltar { margin: var(--e6) 0 0; font-size: 0.9375rem; }
+
+    footer { border-top: 1px solid var(--borda); font-size: 0.875rem; color: var(--texto-suave); }
+    footer .largura { padding-top: var(--e5); padding-bottom: var(--e5); }
+    footer p { margin: 0; max-width: 80ch; }
+
+    /* ------------------------------------------------------------------ */
+    /* 4. Botão. Sem classe é a ação principal; "secundario" tem contorno; */
+    /*    "discreto" não tem fundo; "pequeno" cabe em tabela e cabeçalho. */
+    /* 4. Button. With no class it is the primary action; "secundario" is */
+    /*    outlined; "discreto" has no background; "pequeno" fits tables and the header. */
+    /* ------------------------------------------------------------------ */
     button, a.botao {
-      display: inline-block;
-      padding: 8px 14px;
-      border: 1px solid var(--destaque);
-      border-radius: 8px;
-      background: var(--destaque);
-      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--e2);
+      min-height: 40px;
+      padding: var(--e2) var(--e4);
+      border: 1px solid var(--primaria);
+      border-radius: var(--raio-menor);
+      background: var(--primaria);
+      color: var(--sobre-primaria);
       font: inherit;
-      font-size: 14px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      line-height: 1.25;
+      text-align: center;
       text-decoration: none;
       cursor: pointer;
+      transition: background-color var(--rapido) var(--curva), border-color var(--rapido) var(--curva), color var(--rapido) var(--curva), transform 80ms ease-out;
     }
-    button.secundario, a.botao.secundario { background: transparent; color: var(--destaque); }
-    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 3px solid #8ab4f8;
-      outline-offset: 2px;
+    button:hover, a.botao:hover { background: var(--primaria-forte); border-color: var(--primaria-forte); color: var(--sobre-primaria); }
+    button:active, a.botao:active { transform: translateY(1px); }
+    button.secundario, a.botao.secundario { background: var(--cartao); color: var(--primaria); border-color: var(--campo); }
+    button.secundario:hover, a.botao.secundario:hover { background: var(--primaria-fundo); border-color: var(--primaria); color: var(--primaria-forte); }
+    button.discreto, a.botao.discreto { background: transparent; border-color: transparent; color: var(--primaria); }
+    button.discreto:hover, a.botao.discreto:hover { background: var(--suave); border-color: transparent; color: var(--primaria-forte); }
+    button.pequeno, a.botao.pequeno { min-height: 34px; padding: 6px var(--e3); font-size: 0.875rem; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    /* Depois do clique, o botão mostra que o envio está em curso e não aceita outro. */
+    /* After the click, the button shows the submission is under way and takes no other. */
+    button[aria-busy="true"] { cursor: progress; opacity: 0.8; }
+    button[aria-busy="true"]::before {
+      content: "";
+      width: 0.875rem;
+      height: 0.875rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: girar 700ms linear infinite;
     }
-    /* Tabelas e formulários. */
-    /* Tables and forms. */
-    .rolagem { overflow-x: auto; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
+    @keyframes girar { to { transform: rotate(360deg); } }
+    .topo button.secundario { background: transparent; color: var(--topo-texto); border-color: var(--topo-borda); }
+    .topo button.secundario:hover { background: rgb(255 255 255 / 0.1); border-color: var(--topo-suave); color: var(--topo-texto); }
+    .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e5); }
+
+    /* ------------------------------------------------------------------ */
+    /* 5. Cartão. Simples, ou "em-partes" com cabeçalho, conteúdo e rodapé. */
+    /* 5. Card. Plain, or "em-partes" with header, content and footer. */
+    /* ------------------------------------------------------------------ */
+    .cartao {
+      display: grid;
+      gap: var(--e3);
+      margin: 0;
+      padding: var(--e5);
       background: var(--cartao);
       border: 1px solid var(--borda);
-      border-radius: 10px;
-      font-size: 14px;
+      border-radius: var(--raio);
+      box-shadow: var(--sombra);
     }
-    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borda); vertical-align: top; }
-    th { font-size: 13px; color: var(--texto-suave); }
-    tr:last-child td { border-bottom: 0; }
-    input[type="text"], input[type="date"], select, textarea {
-      width: 100%;
-      padding: 6px 8px;
-      border: 1px solid var(--borda);
-      border-radius: 6px;
-      font: inherit;
-      font-size: 14px;
-      background: #ffffff;
-      color: var(--texto);
-    }
-    label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
-    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .acoes { display: flex; gap: 12px; margin-top: 24px; }
-    .erros {
-      margin: 16px 0;
-      padding: 12px 16px;
-      border-radius: 8px;
-      background: var(--erro-fundo);
-      color: var(--erro-texto);
-    }
-    .erros ul { margin: 6px 0 0; padding-left: 20px; }
-    /* Avisos, casos e estados dos pedidos. */
-    /* Notices, cases and request states. */
-    .pilha { display: grid; gap: 16px; }
-    .mensagem .selo, .mensagem a.botao { align-self: flex-start; }
-    .mensagem .corpo p { margin: 0 0 10px; font-size: 15px; color: var(--texto); }
-    .estado {
-      display: inline-block;
+    .cartao > * { margin: 0; min-width: 0; }
+    .cartao.em-partes { gap: 0; padding: 0; }
+    .cartao-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); padding: var(--e4) var(--e5); }
+    .cartao-cabecalho .meta { flex-basis: 100%; margin: 0; }
+    .cartao-parte { display: grid; gap: var(--e3); padding: var(--e4) var(--e5); border-top: 1px solid var(--linha); }
+    .cartao-parte > * { margin: 0; min-width: 0; }
+    .cartao-parte.fundo-suave { background: var(--fundo); }
+    .cartao-parte:last-child { border-radius: 0 0 var(--raio) var(--raio); }
+    .meta { font-size: 0.875rem; color: var(--texto-suave); }
+    .justo { justify-self: start; }
+
+    /* ------------------------------------------------------------------ */
+    /* 6. Selo: rótulo curto de estado. O tom vem da classe ao lado. */
+    /* 6. Badge: short state label. The tone comes from the class beside it. */
+    /* ------------------------------------------------------------------ */
+    .selo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      background: #e3efe9;
-      color: var(--destaque);
-    }
-    .dados { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
-    .dados dt { color: var(--texto-suave); }
-    .dados dd { margin: 0; }
-    .lista { margin: 0 0 12px; padding-left: 20px; max-width: 70ch; }
-    summary { cursor: pointer; font-size: 14px; color: var(--destaque); }
-    details table { margin-top: 10px; }
-    .campo-curto { max-width: 280px; }
-    .marcar { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; max-width: 70ch; }
-    footer {
-      padding: 20px 24px;
-      border-top: 1px solid var(--borda);
-      font-size: 13px;
+      border: 1px solid var(--linha);
+      border-radius: var(--raio-menor);
+      background: var(--suave);
       color: var(--texto-suave);
-      text-align: center;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    .selo .icone { width: 0.875rem; height: 0.875rem; }
+    .selo-ok { background: var(--ok-fundo); border-color: var(--ok-borda); color: var(--ok-texto); }
+    .selo-andamento { background: var(--andamento-fundo); border-color: var(--andamento-borda); color: var(--andamento-texto); }
+    .selo-erro { background: var(--erro-fundo); border-color: var(--erro-borda); color: var(--erro-texto); }
+    .selo-contorno { background: var(--cartao); border-color: var(--borda); font-weight: 500; white-space: nowrap; }
+    .topo .selo { background: transparent; border-color: var(--topo-borda); color: var(--topo-suave); font-weight: 500; }
+
+    /* ------------------------------------------------------------------ */
+    /* 7. Avisos da página: atenção, erro e troca de perfil. */
+    /* 7. Page notices: attention, error and profile switch. */
+    /* ------------------------------------------------------------------ */
+    .aviso, .erros, .troca {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--e3);
+      margin: 0 0 var(--e5);
+      padding: var(--e3) var(--e4);
+      border: 1px solid;
+      border-radius: var(--raio);
+      font-size: 0.9375rem;
+    }
+    .aviso > .icone, .erros > .icone, .troca > .icone { margin-top: 3px; }
+    .aviso > div, .erros > div, .troca > div { min-width: 0; }
+    .aviso { background: var(--andamento-fundo); border-color: var(--andamento-borda); color: var(--andamento-texto); }
+    .erros { background: var(--erro-fundo); border-color: var(--erro-borda); color: var(--erro-texto); }
+    .aviso a, .erros a { color: inherit; font-weight: 500; }
+    .aviso + h2, .erros + h2, .troca + h2 { margin-top: 0; }
+    .erros ul { margin: var(--e1) 0 0; padding-left: 1.25rem; }
+    /* Troca de perfil: aparece uma vez. O fundo começa mais forte e assenta em pouco mais de um segundo. */
+    /* Profile switch: shown once. The background starts stronger and settles in a little over a second. */
+    .troca { position: relative; background: var(--primaria-fundo); border-color: #b9c7ee; color: var(--primaria-forte); }
+    .troca > * { position: relative; }
+    /* O destaque é uma camada por cima do fundo que some só com opacidade, sem redesenhar a página. */
+    /* The highlight is a layer over the background that fades with opacity only, with no page repaint. */
+    .troca::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border: 1px solid var(--primaria);
+      border-radius: inherit;
+      background: #c7d5f8;
+      opacity: 0;
+      pointer-events: none;
+      animation: assentar 1400ms var(--curva) 1;
+    }
+    @keyframes assentar { from { opacity: 1; } to { opacity: 0; } }
+
+    /* ------------------------------------------------------------------ */
+    /* 8. Tabela, dentro de uma área que rola de lado em telas estreitas. */
+    /* 8. Table, inside an area that scrolls sideways on narrow screens. */
+    /* ------------------------------------------------------------------ */
+    .rolagem {
+      overflow-x: auto;
+      background: var(--cartao);
+      border: 1px solid var(--borda);
+      border-radius: var(--raio);
+      box-shadow: var(--sombra);
+      scrollbar-color: var(--borda) transparent;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { padding: 10px var(--e4); text-align: left; vertical-align: top; }
+    th { background: var(--fundo); border-bottom: 1px solid var(--borda); font-size: 0.8125rem; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
+    td { border-bottom: 1px solid var(--linha); }
+    tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+    /* Cabeçalho de linha: o nome do item, com o mesmo peso de um dado em destaque. */
+    /* Row header: the item's name, with the same weight as a highlighted value. */
+    tbody th { background: none; border-bottom: 1px solid var(--linha); font-size: inherit; color: var(--texto); white-space: normal; }
+    tbody tr { transition: background-color var(--rapido) var(--curva); }
+    tbody tr:hover { background: var(--fundo); }
+    td .selo { vertical-align: middle; }
+    td form { margin: 0; }
+    caption { text-align: left; }
+    td.sem-dados { padding: var(--e5); color: var(--texto-suave); text-align: center; }
+    /* Dentro de um cartão a tabela fica plana, sem moldura própria, para não virar caixa dentro de caixa. */
+    /* Inside a card the table is flat, with no frame of its own, so it never becomes a box inside a box. */
+    .cartao-parte .rolagem { border: 0; border-radius: 0; box-shadow: none; background: none; }
+    .cartao-parte th { background: none; }
+    .cartao-parte th:first-child, .cartao-parte td:first-child { padding-left: 0; }
+    .cartao-parte th:last-child, .cartao-parte td:last-child { padding-right: 0; }
+    .tabela-de-campos { min-width: 880px; }
+    .tabela-de-campos td { padding: var(--e2); vertical-align: middle; }
+    .tabela-de-campos td:first-child { padding-left: var(--e4); }
+    .tabela-de-campos td:last-child { padding-right: var(--e4); }
+    .tabela-de-campos th:nth-child(1) { width: 26%; }
+    .tabela-de-campos th:nth-child(4) { width: 110px; }
+    .linhas-separadas { display: grid; gap: var(--e1); }
+
+    /* ------------------------------------------------------------------ */
+    /* 9. Formulário: rótulo visível, campo, ajuda embaixo e erro em texto. */
+    /* 9. Form: visible label, field, help below and errors in text. */
+    /* ------------------------------------------------------------------ */
+    .formulario { max-width: 640px; }
+    label { display: block; margin: 0 0 6px; font-size: 0.875rem; font-weight: 600; }
+    .empilhados { display: grid; gap: var(--e5); }
+    .empilhados > * { min-width: 0; }
+    input[type="text"], input[type="date"], select, textarea {
+      display: block;
+      width: 100%;
+      min-height: 40px;
+      padding: var(--e2) var(--e3);
+      border: 1px solid var(--campo);
+      border-radius: var(--raio-menor);
+      background: var(--cartao);
+      color: var(--texto);
+      font: inherit;
+      font-size: 0.9375rem;
+      /* Só a borda tem transição: o anel de foco aparece na hora. */
+      /* Only the border transitions: the focus ring shows at once. */
+      transition: border-color var(--rapido) var(--curva);
+    }
+    textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
+    input[type="text"]:hover, input[type="date"]:hover, select:hover, textarea:hover { border-color: var(--texto-suave); }
+    /* O campo de data tem partes internas (dia, mês, ano e o calendário): o anel fica no campo inteiro enquanto o foco estiver em qualquer uma. */
+    /* The date field has inner parts (day, month, year and the calendar): the ring stays on the whole field while focus is on any of them. */
+    input[type="text"]:focus-visible, input[type="date"]:focus-visible, input[type="date"]:focus-within,
+    select:focus-visible, textarea:focus-visible {
+      /* O contorno transparente vira visível no modo de alto contraste do sistema, que apaga a sombra. */
+      /* The transparent outline becomes visible in the system's high-contrast mode, which removes the shadow. */
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      border-color: var(--anel);
+      box-shadow: 0 0 0 3px #c7d5f8;
+    }
+    input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--erro); }
+    ::placeholder { color: #64748b; opacity: 1; }
+    .campo-curto { max-width: 320px; }
+    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e4); }
+    .marcar { display: flex; align-items: flex-start; gap: var(--e3); max-width: 70ch; font-weight: 400; font-size: 0.9375rem; cursor: pointer; }
+    .marcar input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+    /* Escolha entre respostas que não podem ser desfeitas: marcar e depois enviar, em dois gestos. */
+    /* Choice between answers that cannot be undone: pick and then submit, in two gestures. */
+    .escolha { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .escolha legend { margin: 0 0 var(--e2); padding: 0; font-size: 0.875rem; font-weight: 600; }
+    .escolha .marcar {
+      margin: 0 0 var(--e2);
+      padding: var(--e3) var(--e4);
+      border: 1px solid var(--campo);
+      border-radius: var(--raio-menor);
+      background: var(--cartao);
+      transition: background-color var(--rapido) var(--curva), border-color var(--rapido) var(--curva);
+    }
+    .escolha .marcar:hover { border-color: var(--texto-suave); }
+    .escolha .marcar:last-of-type { margin-bottom: 0; }
+    @supports selector(:has(*)) {
+      .escolha .marcar:has(input:checked) { border-color: var(--primaria); background: var(--primaria-fundo); }
+      .escolha .marcar:has(input:focus-visible) { outline: 2px solid var(--anel); outline-offset: 2px; }
+      .escolha .marcar input:focus-visible { outline: none; }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 10. Lista de dados (rótulo e valor) e lista de opções com ação à direita. */
+    /* 10. Data list (label and value) and option list with the action on the right. */
+    /* ------------------------------------------------------------------ */
+    .dados { display: grid; margin: 0; font-size: 0.9375rem; }
+    .dados > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--e3); padding: 10px 0; border-top: 1px solid var(--linha); }
+    .dados > div:first-child { border-top: 0; padding-top: 0; }
+    .dados > div:last-child { padding-bottom: 0; }
+    .rolagem + .dados { margin-top: var(--e4); }
+    .dados dt { font-size: 0.875rem; color: var(--texto-suave); }
+    .dados dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+    .opcoes { margin: 0; padding: 0; list-style: none; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+    .opcao {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--e2) var(--e5);
+      margin: 0;
+      padding: 18px var(--e5);
+      border-top: 1px solid var(--linha);
+      transition: background-color var(--rapido) var(--curva);
+    }
+    li:first-child > .opcao { border-top: 0; border-radius: var(--raio) var(--raio) 0 0; }
+    li:last-child > .opcao { border-radius: 0 0 var(--raio) var(--raio); }
+    li:only-child > .opcao { border-radius: var(--raio); }
+    .opcao:hover { background: var(--fundo); }
+    .opcao.sem-rotulo { grid-template-columns: minmax(0, 1fr) auto; }
+    .opcao p { margin: 0; font-size: 0.9375rem; }
+    .opcao .nome { display: block; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+    .opcao .meta { display: block; }
+
+    /* Passos numerados: só para o que é mesmo uma sequência. */
+    /* Numbered steps: only for what really is a sequence. */
+    .passos { margin: 0; padding: 0; list-style: none; counter-reset: passo; font-size: 0.9375rem; }
+    .passos li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--e3); padding: var(--e3) 0; border-top: 1px solid var(--linha); counter-increment: passo; }
+    .passos li:first-child { border-top: 0; padding-top: 0; }
+    .passos li:last-child { padding-bottom: 0; }
+    .passos li::before {
+      content: counter(passo);
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primaria-fundo);
+      color: var(--primaria);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 11. Trilho de etapas do pedido: feita, atual e as que vêm depois. */
+    /* 11. Step track of the request: done, current and the ones still to come. */
+    /* ------------------------------------------------------------------ */
+    .etapas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--e1); margin: 0; padding: 0; list-style: none; }
+    .etapa {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding-top: var(--e2);
+      border-top: 3px solid var(--borda);
+      font-size: 0.8125rem;
+      color: var(--texto-suave);
+    }
+    .etapa .icone { width: 0.875rem; height: 0.875rem; stroke-width: 3; }
+    .etapa .ponto { flex: none; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: currentColor; }
+    .etapa-feita { border-top-color: var(--primaria); color: var(--texto); }
+    .etapa-feita .icone { color: var(--primaria); }
+    .etapa-atual { border-top-color: var(--acento); color: var(--texto); font-weight: 600; }
+    .etapa-atual .ponto { background: var(--acento); box-shadow: 0 0 0 3px var(--andamento-fundo); }
+    .etapa-depois .ponto { background: var(--borda); }
+
+    /* ------------------------------------------------------------------ */
+    /* 12. Abrir e fechar: histórico do pedido e justificativa do parecer. */
+    /* 12. Open and close: request history and the opinion's reasoning. */
+    /* ------------------------------------------------------------------ */
+    summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: var(--e1) var(--e2) var(--e1) var(--e1);
+      margin-left: calc(var(--e1) * -1);
+      border-radius: var(--raio-menor);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--primaria);
+      cursor: pointer;
+      list-style: none;
+      transition: background-color var(--rapido) var(--curva);
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover { background: var(--suave); }
+    summary .icone { width: 1rem; height: 1rem; transition: transform var(--rapido) var(--curva); }
+    details[open] > summary .icone { transform: rotate(90deg); }
+    details[open] > summary ~ * { animation: revelar 220ms var(--curva); }
+    details > summary + * { margin-top: var(--e3); }
+    @keyframes revelar { from { opacity: 0; transform: translateY(-4px); } }
+
+    /* Parecer do motor de regras: o tom do ícone acompanha a decisão. */
+    /* Rules engine opinion: the icon tone follows the decision. */
+    .parecer { display: grid; gap: var(--e3); }
+    .parecer > * { margin: 0; }
+    .parecer-titulo { display: flex; align-items: center; gap: var(--e2); font-size: 1.0625rem; }
+    .parecer-ok .parecer-titulo .icone { color: var(--ok-texto); }
+    .parecer-andamento .parecer-titulo .icone { color: var(--acento); }
+    .parecer-erro .parecer-titulo .icone { color: var(--erro); }
+    .parecer .lista { margin-bottom: 0; font-size: 0.9375rem; }
+    .parecer .lista li { margin-bottom: var(--e2); }
+
+    /* Mensagem da caixa de saída simulada. */
+    /* Message from the simulated outbox. */
+    .mensagem { max-width: 820px; }
+    .mensagem-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2) var(--e4); }
+    .mensagem .corpo { padding: var(--e3) var(--e4); border-radius: var(--raio-menor); background: var(--fundo); font-size: 0.9375rem; }
+    .mensagem .corpo p:last-child { margin-bottom: 0; }
+
+    /* ------------------------------------------------------------------ */
+    /* 13. Telas estreitas, toque e movimento reduzido. */
+    /* 13. Narrow screens, touch and reduced motion. */
+    /* ------------------------------------------------------------------ */
+    @media (max-width: 960px) {
+      .colunas { grid-template-columns: minmax(0, 1fr); }
+      .opcao { grid-template-columns: minmax(0, 1fr) auto; }
+      .opcao > :first-child { grid-column: 1 / -1; }
+    }
+    /* Em tela média o menu desce inteiro para a segunda linha, alinhado à esquerda. */
+    /* Assim a marca e o perfil ficam sempre juntos na primeira linha, e nada cai sozinho para o canto. */
+    /* On medium screens the whole menu drops to the second row, left-aligned. */
+    /* So the brand and the profile always stay together on the first row, and nothing falls alone into a corner. */
+    @media (min-width: 641px) and (max-width: 1180px) {
+      .topo nav { order: 3; flex-basis: 100%; }
+      .topo .menu { margin-left: calc(-1 * var(--e3)); }
+    }
+    @media (max-width: 640px) {
+      :root { --margem: 20px; }
+      h1 { font-size: 1.625rem; }
+      h2 { margin-top: var(--e6); }
+      .cabecalho-pagina .largura { padding-top: var(--e5); padding-bottom: var(--e5); }
+      .corpo { padding-top: var(--e5); padding-bottom: var(--e7); }
+      .sessao { margin-left: 0; width: 100%; flex-wrap: nowrap; justify-content: space-between; }
+      .quem { min-width: 0; }
+      .sessao form { flex: none; }
+      /* No celular, o cabeçalho mostra só a marca e o botão do menu. Ao abrir, aparecem */
+      /* o perfil, os itens do menu e a troca de perfil, um abaixo do outro. */
+      /* On phones, the header shows only the brand and the menu button. When opened, the */
+      /* profile, the menu items and the profile switch appear, one below the other. */
+      .js .abre-menu { display: inline-flex; margin-left: auto; }
+      .js .gaveta { display: none; }
+      .js .topo.aberto .gaveta {
+        display: flex;
+        flex-direction: column;
+        flex-basis: 100%;
+        gap: var(--e3);
+        margin-top: var(--e2);
+        padding: var(--e4) 0 var(--e2);
+        border-top: 1px solid rgb(255 255 255 / 0.14);
+      }
+      .js .gaveta .sessao { display: contents; }
+      .js .gaveta .quem { order: 1; }
+      .js .gaveta .quem .iniciais { display: none; }
+      .js .gaveta nav { order: 2; }
+      .js .gaveta .sessao form { order: 3; }
+      .js .gaveta .menu { flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0 calc(-1 * var(--e3)); }
+      .js .gaveta .menu a { display: flex; align-items: center; min-height: 44px; font-size: 1rem; }
+      .js .gaveta .sessao button { width: 100%; min-height: 44px; }
+      /* Tabela só de leitura: mantém a largura das colunas e rola de lado dentro da própria área. */
+      /* Read-only table: keeps the column widths and scrolls sideways inside its own area. */
+      .rolagem table { min-width: 560px; }
+      /* Tabela com ação por linha: cada linha vira um bloco, para o botão não ficar fora da tela. */
+      /* Table with an action per row: each row becomes a block, so the button never sits off screen. */
+      .rolagem table.empilha { min-width: 0; }
+      .empilha thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .empilha, .empilha tbody, .empilha tr, .empilha td, .empilha th[scope="row"] { display: block; }
+      .empilha th[scope="row"] { padding: 0 0 2px; border: 0; background: none; font-size: 0.875rem; color: var(--texto); white-space: normal; }
+      .empilha tr { padding: var(--e3) var(--e4); border-bottom: 1px solid var(--linha); }
+      .empilha tbody tr:last-child { border-bottom: 0; }
+      .empilha td { padding: 2px 0; border: 0; }
+      .empilha td:last-child { padding-top: var(--e2); }
+      .empilha td[data-rotulo]::before { content: attr(data-rotulo) ": "; font-size: 0.8125rem; color: var(--texto-suave); }
+      .opcao, .opcao.sem-rotulo { grid-template-columns: minmax(0, 1fr); padding: var(--e4); }
+      .opcao > button, .opcao > .botao { justify-self: start; }
+      .cartao { padding: var(--e4); }
+      .cartao-cabecalho, .cartao-parte { padding-left: var(--e4); padding-right: var(--e4); }
+      .dados > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+      .etapa .nome-da-etapa { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .etapa { justify-content: center; }
+    }
+    @media (pointer: coarse) {
+      button, a.botao, button.pequeno, a.botao.pequeno, input[type="text"], input[type="date"], select { min-height: 44px; }
+      /* Com menos de 16px, o Safari do iPhone aproxima a tela ao focar o campo. */
+      /* Below 16px, iPhone Safari zooms the screen in when the field takes focus. */
+      input[type="text"], input[type="date"], select, textarea { font-size: 1rem; }
+      .menu a, .marca a, .migalhas a, .voltar a, td a, .aviso a { display: inline-flex; align-items: center; min-height: 44px; }
+      .marcar { padding-top: 10px; padding-bottom: 10px; }
+      summary { min-height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <a class="marca" href="{% url 'inicio' %}">Cartório Digital</a>
-    <span class="selo">Dados fictícios</span>
-    {% if user.is_authenticated %}
-      <div class="sessao">
-        <a href="{% url 'painel' %}">{{ user.get_full_name }} · {{ user.get_papel_display }}</a>
-        <form method="post" action="{% url 'sair' %}">
-          {% csrf_token %}
-          <button type="submit" class="secundario">Trocar de perfil</button>
-        </form>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  {# Ícones do site, desenhados uma vez e reutilizados com <use>. #}
+  {# Site icons, drawn once and reused with <use>. #}
+  <svg class="moldes" width="0" height="0" aria-hidden="true">
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17h.01"/></symbol>
+    <symbol id="i-erro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5h.01"/></symbol>
+    <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>
+
+  <header class="topo">
+    <div class="largura">
+      <div class="marca">
+        <a href="{% url 'inicio' %}" translate="no">Your Registry</a>
+        <span class="selo">Dados fictícios</span>
       </div>
-    {% endif %}
+      {% if user.is_authenticated %}
+        {# No celular, este botão abre e fecha o menu. As iniciais mostram quem está usando o sistema. #}
+        {# On phones, this button opens and closes the menu. The initials show who is using the system. #}
+        <button type="button" class="abre-menu" aria-expanded="false" aria-controls="menu-do-topo">
+          <span class="iniciais" aria-hidden="true">{{ user.first_name|first }}{{ user.last_name|first }}</span>
+          <svg class="icone icone-abrir" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icone icone-fechar" aria-hidden="true"><use href="#i-fechar"/></svg>
+          <span class="so-leitor">Menu</span>
+        </button>
+        <div class="gaveta" id="menu-do-topo">
+        {# O menu mostra só o que o papel de quem entrou pode abrir. #}
+        {# The menu shows only what the signed-in role can open. #}
+        {% with atual=request.resolver_match.url_name %}
+          <nav aria-label="Principal">
+            <ul class="menu">
+              <li><a href="{% url 'painel' %}"{% if atual == "painel" %} aria-current="page"{% endif %}>Meu painel</a></li>
+              {% if user.papel == "titular" %}
+                <li><a href="{% url 'cadastro' %}"{% if atual == "cadastro" %} aria-current="page"{% elif atual == "cadastro_editar" or atual == "cadastro_versao" %} aria-current="true"{% endif %}>Meu cadastro</a></li>
+              {% endif %}
+              {% if user.papel == "assessor" or user.papel == "analista" or user.papel == "auditor" %}
+                <li><a href="{% url 'casos' %}"{% if atual == "casos" %} aria-current="page"{% elif atual == "caso" %} aria-current="true"{% endif %}>Casos</a></li>
+                <li><a href="{% url 'caixa_saida' %}"{% if atual == "caixa_saida" %} aria-current="page"{% endif %}>Caixa de saída</a></li>
+              {% endif %}
+              {% if user.papel == "auditor" %}
+                <li><a href="{% url 'trilha_auditoria' %}"{% if atual == "trilha_auditoria" %} aria-current="page"{% endif %}>Trilha</a></li>
+              {% endif %}
+            </ul>
+          </nav>
+        {% endwith %}
+        <div class="sessao">
+          <p class="quem papel-{{ user.papel }}">
+            <span class="iniciais" aria-hidden="true">{{ user.first_name|first }}{{ user.last_name|first }}</span>
+            <span>
+              <span class="so-leitor">Você está usando o sistema como</span>
+              <strong>{{ user.get_full_name }}</strong>
+              <span class="papel-de">{{ user.get_papel_display }}{% if user.grupo_demo %}, {{ user.grupo_demo }}{% endif %}</span>
+            </span>
+          </p>
+          <form method="post" action="{% url 'sair' %}">
+            {% csrf_token %}
+            <button type="submit" class="secundario pequeno">Trocar de perfil</button>
+          </form>
+        </div>
+        </div>
+      {% endif %}
+    </div>
   </header>
-  <main>
-    {% block conteudo %}{% endblock %}
+
+  {# O título da página fica dentro de <main>, para o atalho "Pular para o conteúdo" chegar nele. #}
+  {# The page title sits inside <main>, so the "Skip to content" shortcut lands on it. #}
+  <main id="conteudo" tabindex="-1">
+    <div class="cabecalho-pagina">
+      <div class="largura">
+        {% block cabecalho %}{% endblock %}
+      </div>
+    </div>
+    <div class="largura corpo">
+      {% block conteudo %}{% endblock %}
+    </div>
   </main>
+
   <footer>
-    Protótipo do Hacklab Glina 2026, Desafio 6. Pessoas, países e regras são fictícios.
-    O software organiza o processo e não substitui a lei.
+    <div class="largura">
+      <p>
+        Protótipo do Hacklab Glina 2026, Desafio 6. Pessoas, países e regras são fictícios.
+        O software organiza o processo e não substitui a lei.
+      </p>
+    </div>
   </footer>
+
+  <script>
+    // Menu do celular: o botão abre e fecha, e a tecla Esc fecha e devolve o foco ao botão.
+    // Mobile menu: the button opens and closes it, and the Esc key closes it and returns focus to the button.
+    (function () {
+      var botao = document.querySelector(".abre-menu");
+      if (!botao) { return; }
+      var topo = botao.closest(".topo");
+      function definir(aberto) {
+        topo.classList.toggle("aberto", aberto);
+        botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+      }
+      botao.addEventListener("click", function () {
+        definir(!topo.classList.contains("aberto"));
+      });
+      document.addEventListener("keydown", function (evento) {
+        if (evento.key === "Escape" && topo.classList.contains("aberto")) {
+          definir(false);
+          botao.focus();
+        }
+      });
+    })();
+
+    // Depois do primeiro envio, o formulário não aceita outro: cada clique vira um registro que não se apaga.
+    // After the first submission, the form takes no other: every click becomes a record that is never deleted.
+    document.addEventListener("submit", function (evento) {
+      var formulario = evento.target;
+      if (formulario.dataset.enviando) {
+        evento.preventDefault();
+        return;
+      }
+      formulario.dataset.enviando = "sim";
+      if (evento.submitter) {
+        evento.submitter.setAttribute("aria-busy", "true");
+      }
+    });
+    // Formulário longo: avisa antes de sair da página com alterações que ainda não foram salvas.
+    // Long form: warns before leaving the page with changes that were not saved yet.
+    var alterado = false;
+    document.addEventListener("input", function (evento) {
+      if (evento.target.closest("form[data-avisar-ao-sair]")) {
+        alterado = true;
+      }
+    });
+    document.addEventListener("submit", function (evento) {
+      if (!evento.defaultPrevented) {
+        alterado = false;
+      }
+    });
+    window.addEventListener("beforeunload", function (evento) {
+      if (alterado) {
+        evento.preventDefault();
+      }
+    });
+
+    // Quando a página volta com um erro de formulário, o foco vai para a mensagem, que diz o que corrigir.
+    // When the page comes back with a form error, focus goes to the message, which says what to fix.
+    var erroDoFormulario = document.querySelector("[data-foco]");
+    if (erroDoFormulario) {
+      erroDoFormulario.setAttribute("tabindex", "-1");
+      erroDoFormulario.focus();
+    }
+
+    // Tabela que não cabe na largura: a área vira uma região que o teclado alcança e rola com as setas.
+    // Tabela que cabe não ganha parada extra no Tab.
+    // Table that does not fit the width: the area becomes a region the keyboard reaches and scrolls with the arrows.
+    // A table that fits gets no extra Tab stop.
+    function ajustarRolagens() {
+      document.querySelectorAll(".rolagem").forEach(function (area) {
+        var legenda = area.querySelector("caption");
+        if (area.scrollWidth > area.clientWidth) {
+          area.setAttribute("tabindex", "0");
+          area.setAttribute("role", "region");
+          area.setAttribute("aria-label", legenda ? legenda.textContent.trim() : "Tabela");
+        } else {
+          area.removeAttribute("tabindex");
+          area.removeAttribute("role");
+          area.removeAttribute("aria-label");
+        }
+      });
+    }
+    ajustarRolagens();
+    window.addEventListener("resize", ajustarRolagens);
+    document.addEventListener("toggle", ajustarRolagens, true);
+
+    // Ao voltar para a página pelo histórico do navegador, os botões voltam ao normal.
+    // When coming back to the page through the browser history, the buttons return to normal.
+    window.addEventListener("pageshow", function () {
+      document.querySelectorAll("form[data-enviando]").forEach(function (formulario) {
+        delete formulario.dataset.enviando;
+      });
+      document.querySelectorAll("button[aria-busy]").forEach(function (botao) {
+        botao.removeAttribute("aria-busy");
+      });
+    });
+  </script>
 </body>
 </html>

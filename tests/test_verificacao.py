@@ -186,20 +186,22 @@ def test_pedido_devolvido_pelo_parecer_mantem_os_documentos_e_aceita_os_que_falt
     enviar_documento(cenario.marina, "atestado_obito", marina)
     enviar_documento(cenario.marina, "documento_identidade", marina)
     pedido = concluir_envio(cenario.marina, marina)
+
+    # Com as duas confirmações, o motor emite o parecer: falta a prova facial, e o pedido volta.
+    # With both confirmations, the engine issues the opinion: the face check is missing, and the request comes back.
     responder(cenario.caso, cenario.p["otavio"], confirma=True)
     responder(cenario.caso, cenario.p["livia"], confirma=True)
-    pedido = executar(pedido, e.PARECER_PEDE_DOCUMENTOS, detalhe="Falta a prova facial")
-
+    pedido = Pedido.objects.get(pk=pedido.pk)
     assert pedido.estado == e.EM_VERIFICACAO
     assert _enviados(pedido) == ["atestado_obito", "documento_identidade"]
 
-    # As confirmações continuam valendo: ao concluir de novo, o pedido volta direto ao parecer.
-    # The confirmations still stand: on finishing again, the request goes straight back to the opinion.
+    # As confirmações continuam valendo: ao concluir de novo, o motor avalia outra vez e aprova.
+    # The confirmations still stand: on finishing again, the engine evaluates once more and approves.
     enviar_documento(pedido, "prova_facial", marina)
     pedido = concluir_envio(pedido, marina)
-    assert pedido.estado == e.EM_PARECER
+    assert pedido.estado == e.PRAZO_CONTESTACAO
     assert _enviados(pedido) == DOCUMENTOS_DE_ALVOR
-    assert list(pedido.transicoes.values_list("numero", flat=True)) == [1, 2, 3, 4, 5, 3, 4]
+    assert list(pedido.transicoes.values_list("numero", flat=True)) == [1, 2, 3, 4, 5, 3, 4, 7]
 
 
 def test_depois_de_concluir_nao_envia_mais_documento(cenario):

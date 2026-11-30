@@ -3,49 +3,63 @@
 {# RF3: o responsável pelo pedido envia os documentos e faz a prova facial, tudo simulado. #}
 {# RF3: the person answering for the request submits documents and the face check, all simulated. #}
 
-{% block titulo %}Verificação · Cartório Digital{% endblock %}
+{% block titulo %}Verificação - Your Registry{% endblock %}
 
-{% block conteudo %}
+{% block cabecalho %}
+  <nav aria-label="Você está em">
+    <ol class="migalhas">
+      <li><a href="{% url 'caso' caso.codigo %}">Seu aviso</a></li>
+      <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Verificação</li>
+    </ol>
+  </nav>
   <h1>Verificação de {{ pedido.beneficiario.nome }}</h1>
   <p class="lead">
     Para seguir com o pedido, precisamos confirmar quem você é e receber os
     documentos abaixo. A lista vem das regras dos países envolvidos.
   </p>
-  <p><span class="selo">SIMULADO: nenhum arquivo real é enviado nem guardado</span></p>
+  <span class="selo">SIMULADO: nenhum arquivo real é enviado nem guardado</span>
+{% endblock %}
 
+{% block conteudo %}
   <h2>Documentos pedidos</h2>
   <div class="rolagem">
-    <table>
-      <thead>
-        <tr>
-          <th>Documento</th>
-          <th>Para que serve</th>
-          <th>Regra que exige</th>
-          <th>Situação</th>
+    <table class="empilha" role="table">
+      <caption class="so-leitor">Documentos pedidos</caption>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Documento</th>
+          <th scope="col" role="columnheader">Para que serve</th>
+          <th scope="col" role="columnheader">Regra que exige</th>
+          <th scope="col" role="columnheader">Situação</th>
         </tr>
       </thead>
-      <tbody>
+      {# Os papéis ARIA mantêm a tabela legível para leitores de tela quando ela vira blocos no celular. #}
+      {# The ARIA roles keep the table readable for screen readers when it turns into blocks on phones. #}
+      <tbody role="rowgroup">
         {% for item in documentos %}
-          <tr>
-            <td><strong>{{ item.nome }}</strong></td>
-            <td>{{ item.descricao }}</td>
-            <td>{{ item.regra }}</td>
-            <td>
+          <tr role="row">
+            <th scope="row" role="rowheader">{{ item.nome }}</th>
+            <td role="cell">{{ item.descricao }}</td>
+            <td role="cell" data-rotulo="Regra que exige"><span class="selo selo-contorno">{{ item.regra }}</span></td>
+            <td role="cell">
               {% if item.enviado %}
-                Recebido em {{ item.enviado.enviado_em|date:"d/m/Y H:i" }}
+                <span class="selo selo-ok">
+                  <svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>
+                  <span>Recebido em <time class="num" datetime="{{ item.enviado.enviado_em|date:'c' }}">{{ item.enviado.enviado_em|date:"d/m/Y H:i" }}</time></span>
+                </span>
               {% elif em_verificacao %}
                 <form method="post" action="{% url 'documento_enviar' caso.codigo pedido.pk %}">
                   {% csrf_token %}
                   <input type="hidden" name="tipo" value="{{ item.tipo }}">
-                  <button type="submit" class="secundario">{{ item.acao }}</button>
+                  <button type="submit" class="secundario pequeno">{{ item.acao }}</button>
                 </form>
               {% else %}
-                Não apresentado
+                <span class="selo">Não apresentado</span>
               {% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="4">Nenhuma regra cadastrada exige documentos para este pedido.</td></tr>
+          <tr role="row"><td role="cell" class="sem-dados" colspan="4">Nenhuma regra cadastrada exige documentos para este pedido.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -53,28 +67,35 @@
 
   {% if em_verificacao %}
     <h2>Concluir</h2>
-    {% if enviados == 0 %}
-      <p>Envie pelo menos um documento para poder concluir.</p>
-    {% else %}
-      {% if faltam %}
-        <p>
-          Ainda {{ faltam|pluralize:"falta,faltam" }} {{ faltam }} {{ faltam|pluralize:"item,itens" }}.
-          Você pode concluir agora, mas o pedido volta para esta etapa até a lista ficar completa.
-        </p>
+    <div class="texto">
+      {% if enviados == 0 %}
+        <p>Envie pelo menos um documento para poder concluir.</p>
       {% else %}
-        <p>Tudo o que foi pedido já está aqui. Ao concluir, o pedido passa a aguardar as confirmações.</p>
+        {% if faltam %}
+          <p>
+            Ainda {{ faltam|pluralize:"falta,faltam" }} {{ faltam }} {{ faltam|pluralize:"item,itens" }}.
+            Você pode concluir agora, mas o pedido volta para esta etapa até a lista ficar completa.
+          </p>
+        {% else %}
+          <p>Tudo o que foi pedido já está aqui. Ao concluir, o pedido passa a aguardar as confirmações.</p>
+        {% endif %}
+        <form method="post" action="{% url 'verificacao_concluir' caso.codigo pedido.pk %}">
+          {% csrf_token %}
+          <div class="acoes">
+            <button type="submit"{% if faltam %} class="secundario"{% endif %}>{% if faltam %}Concluir mesmo assim{% else %}Concluir o envio{% endif %}</button>
+            <a class="botao discreto" href="{% url 'caso' caso.codigo %}">Voltar depois</a>
+          </div>
+        </form>
       {% endif %}
-      <form method="post" action="{% url 'verificacao_concluir' caso.codigo pedido.pk %}">
-        {% csrf_token %}
-        <div class="acoes">
-          <button type="submit">{% if faltam %}Concluir mesmo assim{% else %}Concluir o envio{% endif %}</button>
-          <a class="botao secundario" href="{% url 'caso' caso.codigo %}">Voltar depois</a>
-        </div>
-      </form>
-    {% endif %}
+    </div>
   {% else %}
-    <p>Esta etapa não está aberta agora. Situação do pedido: <span class="estado">{{ pedido.get_estado_display }}</span></p>
+    <p class="ajuda">
+      Esta etapa não está aberta agora. Situação do pedido:
+      <span class="selo selo-{{ pedido.tom }}">{{ pedido.get_estado_display }}</span>
+    </p>
   {% endif %}
 
-  <p><a href="{% url 'caso' caso.codigo %}">Voltar para o pedido</a></p>
+  {% if not em_verificacao or enviados == 0 %}
+    <p class="voltar"><a href="{% url 'caso' caso.codigo %}">Voltar para o pedido</a></p>
+  {% endif %}
 {% endblock %}

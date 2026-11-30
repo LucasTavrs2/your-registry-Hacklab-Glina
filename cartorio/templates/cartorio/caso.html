@@ -3,123 +3,254 @@
 {# Página do caso. A equipe vê tudo; o beneficiário vê só o próprio pedido. #}
 {# Case page. Staff see everything; a beneficiary sees only their own request. #}
 
-{% block titulo %}Caso {{ caso.codigo }} · Cartório Digital{% endblock %}
+{% block titulo %}Caso {{ caso.codigo }} - Your Registry{% endblock %}
 
-{% block conteudo %}
+{% block cabecalho %}
   {% if da_equipe %}
-    <h1>Caso {{ caso.codigo }}</h1>
+    <nav aria-label="Você está em">
+      <ol class="migalhas">
+        <li><a href="{% url 'casos' %}">Casos</a></li>
+        <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg><span class="num" translate="no">{{ caso.codigo }}</span></li>
+      </ol>
+    </nav>
+    <div class="titulo-pagina">
+      <div>
+        <h1>Caso <span class="num" translate="no">{{ caso.codigo }}</span></h1>
+        {% if caso.cancelado_em %}
+          <span class="selo">Cancelado</span>
+        {% else %}
+          <span class="selo selo-andamento">Em aberto</span>
+        {% endif %}
+      </div>
+    </div>
     <p class="lead">
       Falecimento de {{ caso.titular.get_full_name }} comunicado em
-      {{ caso.comunicado_em|date:"d/m/Y H:i" }}. A informação ainda depende de confirmação.
+      {{ caso.comunicado_em|date:"d/m/Y H:i" }}.
+      {% if caso.cancelado_em %}
+        O caso foi cancelado.
+      {% elif evento_confirmado %}
+        As pessoas de confiança já confirmaram o falecimento.
+      {% else %}
+        A informação ainda depende de confirmação.
+      {% endif %}
     </p>
-
-    <h2>Dados do caso</h2>
-    <dl class="dados">
-      <dt>Titular</dt>
-      <dd>{{ caso.titular.get_full_name }}</dd>
-      <dt>Comunicado por</dt>
-      <dd>{{ caso.comunicado_por.get_full_name }} ({{ caso.comunicado_por.get_papel_display }})</dd>
-      <dt>Relato</dt>
-      <dd>{{ caso.relato|default:"Não informado" }}</dd>
-      <dt>Cadastro usado</dt>
-      <dd>Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado</dd>
-      <dt>Instruções do titular</dt>
-      <dd>{{ caso.versao.instrucoes|default:"Nenhuma" }}</dd>
-      <dt>Situação</dt>
-      <dd>
-        {% if caso.cancelado_em %}
-          Cancelado em {{ caso.cancelado_em|date:"d/m/Y H:i" }}: {{ caso.motivo_cancelamento }}
-        {% else %}
-          Em aberto
-        {% endif %}
-      </dd>
-    </dl>
-
-    <h2>Pedidos dos beneficiários</h2>
   {% else %}
     <h1>Seu aviso</h1>
     <p class="lead">
-      Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu.
-      Se for verdade, sentimos muito. Essa informação ainda vai ser confirmada,
-      e você não precisa decidir nada agora.
+      {% if evento_confirmado %}
+        Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu, e as pessoas
+        que {{ caso.titular.first_name }} indicou confirmaram a informação.
+        Sentimos muito pela sua perda. Abaixo está o andamento do seu pedido.
+      {% else %}
+        Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu.
+        Se for verdade, sentimos muito. Essa informação ainda vai ser confirmada,
+        e você não precisa decidir nada agora.
+      {% endif %}
     </p>
-    <p class="ajuda">Código do caso: <strong>{{ caso.codigo }}</strong></p>
-
-    <h2>Seu pedido</h2>
+    <p class="ajuda">Código do caso: <strong class="num" translate="no">{{ caso.codigo }}</strong></p>
   {% endif %}
+{% endblock %}
 
-  <div class="pilha">
-    {% for cartao in cartoes %}
-      <section class="cartao">
-        <strong>{{ cartao.pedido.beneficiario.nome }}</strong>
-        <span><span class="estado">{{ cartao.pedido.get_estado_display }}</span></span>
-        {% if da_equipe %}
-          <p>
-            {{ cartao.pedido.beneficiario.nome_pais }} ·
-            {{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}%
-            {% if cartao.pedido.beneficiario.representante %}
-              · Representante: {{ cartao.pedido.beneficiario.representante.get_full_name }}
+{% block conteudo %}
+  <div class="{% if da_equipe %}colunas{% else %}estreita{% endif %}">
+    <div class="principal">
+      <h2>{% if da_equipe %}Pedidos dos beneficiários{% else %}Seu pedido{% endif %}</h2>
+      <div class="pilha">
+        {% for cartao in cartoes %}
+          <section class="cartao em-partes" aria-labelledby="pedido-{{ cartao.pedido.pk }}">
+            <div class="cartao-cabecalho">
+              <h3 id="pedido-{{ cartao.pedido.pk }}">{{ cartao.pedido.beneficiario.nome }}</h3>
+              <span class="selo selo-{{ cartao.pedido.tom }}">{{ cartao.pedido.get_estado_display }}</span>
+              {% if da_equipe %}
+                <p class="meta">
+                  {{ cartao.pedido.beneficiario.nome_pais }},
+                  {{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}% do investimento{% if cartao.pedido.beneficiario.representante %},
+                  representante: {{ cartao.pedido.beneficiario.representante.get_full_name }}{% endif %}
+                </p>
+              {% endif %}
+            </div>
+
+            {% if cartao.etapas %}
+              <div class="cartao-parte">
+                <p class="meta">{{ cartao.etapas_resumo }}</p>
+                <ol class="etapas" aria-label="Etapas do pedido de {{ cartao.pedido.beneficiario.nome }}">
+                  {% for etapa in cartao.etapas %}
+                    <li class="etapa etapa-{{ etapa.situacao }}"{% if etapa.situacao == "atual" %} aria-current="step"{% endif %}>
+                      {% if etapa.situacao == "feita" %}
+                        <svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>
+                      {% else %}
+                        <span class="ponto" aria-hidden="true"></span>
+                      {% endif %}
+                      <span class="nome-da-etapa">{{ etapa.nome }}</span>
+                      <span class="so-leitor">
+                        {% if etapa.situacao == "feita" %}concluída{% elif etapa.situacao == "atual" %}em andamento{% else %}a seguir{% endif %}
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ol>
+              </div>
             {% endif %}
-          </p>
-        {% endif %}
-        {% if cartao.responde %}
-          <p>{{ cartao.proximo_passo }}</p>
-          {% if cartao.aguarda_confirmacoes and cartao.confirmacoes_exigidas %}
-            <p>
-              Confirmações recebidas: <strong>{{ confirmacoes_positivas }} de {{ cartao.confirmacoes_exigidas }}</strong>.
-            </p>
-          {% endif %}
-          {% if cartao.mostrar_percentual and not da_equipe %}
-            <p>
-              Parte indicada para {{ cartao.pedido.beneficiario.nome }}:
-              <strong>{{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}%</strong> do investimento.
-            </p>
-          {% endif %}
-        {% endif %}
-        {% if cartao.documentos %}
-          <p>
-            Documentos apresentados:
-            {% for documento in cartao.documentos %}{{ documento.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.
-          </p>
-        {% endif %}
-        {% if cartao.pode_enviar %}
-          <span><a class="botao" href="{% url 'verificacao' caso.codigo cartao.pedido.pk %}">Enviar documentos</a></span>
-        {% endif %}
-        {% if cartao.pode_iniciar %}
-          <form method="post" action="{% url 'pedido_iniciar' caso.codigo cartao.pedido.pk %}">
-            {% csrf_token %}
-            <button type="submit">Começar a prova de identidade</button>
-          </form>
-        {% endif %}
-        <details>
-          <summary>Histórico do pedido</summary>
-          <div class="rolagem">
-            <table>
-              <thead>
-                <tr>
-                  <th>Quando</th>
-                  <th>De</th>
-                  <th>Para</th>
-                  <th>Ação</th>
-                  <th>Quem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for registro in cartao.historico %}
-                  <tr>
-                    <td>{{ registro.ocorrida_em|date:"d/m/Y H:i" }}</td>
-                    <td>{{ registro.nome_de }}</td>
-                    <td>{{ registro.nome_para }}</td>
-                    <td>{{ registro.nome_acao }}</td>
-                    <td>{% if da_equipe %}{{ registro.nome_autor }}{% else %}{{ registro.papel_autor }}{% endif %}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      </section>
-    {% endfor %}
+
+            {% if cartao.responde or cartao.documentos %}
+              <div class="cartao-parte">
+                {% if cartao.responde %}
+                  <p>{{ cartao.proximo_passo }}</p>
+                  {% if cartao.aguarda_confirmacoes and cartao.confirmacoes_exigidas %}
+                    <p>
+                      Confirmações recebidas: <strong>{{ confirmacoes_positivas }} de {{ cartao.confirmacoes_exigidas }}</strong>.
+                    </p>
+                  {% endif %}
+                  {% if cartao.pode_iniciar %}
+                    <form method="post" action="{% url 'pedido_iniciar' caso.codigo cartao.pedido.pk %}">
+                      {% csrf_token %}
+                      <button type="submit">Começar a prova de identidade</button>
+                    </form>
+                  {% endif %}
+                  {% if cartao.pode_enviar %}
+                    <a class="botao justo" href="{% url 'verificacao' caso.codigo cartao.pedido.pk %}">Enviar documentos</a>
+                  {% endif %}
+                  {% if cartao.mostrar_percentual and not da_equipe %}
+                    <p>
+                      Parte indicada para {{ cartao.pedido.beneficiario.nome }}:
+                      <strong>{{ cartao.pedido.beneficiario.percentual|floatformat:"-2" }}%</strong> do investimento.
+                    </p>
+                  {% endif %}
+                {% endif %}
+                {% if cartao.documentos %}
+                  <p class="meta">Documentos apresentados</p>
+                  <ul class="etiquetas">
+                    {% for documento in cartao.documentos %}
+                      <li class="selo selo-contorno"><svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>{{ documento.nome }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if cartao.parecer %}
+              <div class="cartao-parte fundo-suave">
+                {% include "cartorio/_parecer.html" with parecer=cartao.parecer %}
+              </div>
+            {% endif %}
+
+            {% if cartao.revisoes or cartao.pode_revisar %}
+              <div class="cartao-parte">
+                {% if cartao.revisoes %}
+                  <p>
+                    <strong>Revisão do analista:</strong>
+                    {% for revisao in cartao.revisoes %}{{ revisao.analista.get_full_name }}
+                    {% if revisao.aprovada %}aprovou{% else %}reprovou{% endif %} em
+                    {{ revisao.registrada_em|date:"d/m/Y H:i" }} ({{ revisao.justificativa }}){% if not forloop.last %}; {% endif %}{% endfor %}.
+                  </p>
+                {% endif %}
+                {% if cartao.pode_revisar %}
+                  <form class="formulario" method="post" action="{% url 'revisao_registrar' caso.codigo cartao.pedido.pk %}">
+                    {% csrf_token %}
+                    <div class="empilhados">
+                      <div>
+                        <label for="justificativa-{{ cartao.pedido.pk }}">Sua revisão: justificativa</label>
+                        <textarea id="justificativa-{{ cartao.pedido.pk }}" name="justificativa" rows="2" required
+                                  autocomplete="off" aria-describedby="ajuda-revisao-{{ cartao.pedido.pk }}"></textarea>
+                        <p class="ajuda" id="ajuda-revisao-{{ cartao.pedido.pk }}">
+                          A revisão entra como um dado do pedido. Quem aprova ou nega é o motor de regras, que avalia de novo.
+                        </p>
+                      </div>
+                      {# A revisão fica gravada para sempre: marcar o resultado e depois registrar evita o clique errado. #}
+                      {# The review is stored for good: picking the result and then recording it avoids a wrong click. #}
+                      <fieldset class="escolha">
+                        <legend>Resultado da revisão</legend>
+                        <label class="marcar">
+                          <input type="radio" name="resultado" value="aprovar" required>
+                          <span>Aprovar a revisão</span>
+                        </label>
+                        <label class="marcar">
+                          <input type="radio" name="resultado" value="reprovar" required>
+                          <span>Reprovar a revisão</span>
+                        </label>
+                      </fieldset>
+                    </div>
+                    <div class="acoes">
+                      <button type="submit">Registrar a revisão</button>
+                    </div>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            <div class="cartao-parte">
+              <details>
+                <summary><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Histórico do pedido</summary>
+                <div class="rolagem">
+                  <table>
+                    <caption class="so-leitor">Histórico do pedido de {{ cartao.pedido.beneficiario.nome }}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Quando</th>
+                        <th scope="col">De</th>
+                        <th scope="col">Para</th>
+                        <th scope="col">Ação</th>
+                        <th scope="col">Quem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for registro in cartao.historico %}
+                        <tr>
+                          <td class="num"><time datetime="{{ registro.ocorrida_em|date:'c' }}">{{ registro.ocorrida_em|date:"d/m/Y H:i" }}</time></td>
+                          <td>{{ registro.nome_de }}</td>
+                          <td>{{ registro.nome_para }}</td>
+                          <td>{{ registro.nome_acao }}</td>
+                          <td>{% if da_equipe %}{{ registro.nome_autor }}{% else %}{{ registro.papel_autor }}{% endif %}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if da_equipe %}
+      <aside class="lateral">
+        <section class="cartao">
+          <h2>Dados do caso</h2>
+          <dl class="dados">
+            <div>
+              <dt>Titular</dt>
+              <dd>{{ caso.titular.get_full_name }}</dd>
+            </div>
+            <div>
+              <dt>Comunicado por</dt>
+              <dd>{{ caso.comunicado_por.get_full_name }} ({{ caso.comunicado_por.get_papel_display }})</dd>
+            </div>
+            <div>
+              <dt>Relato</dt>
+              <dd>{{ caso.relato|default:"Não informado" }}</dd>
+            </div>
+            <div>
+              <dt>Cadastro usado</dt>
+              <dd>Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado</dd>
+            </div>
+            <div>
+              <dt>Instruções do titular</dt>
+              <dd>{{ caso.versao.instrucoes|default:"Nenhuma" }}</dd>
+            </div>
+            <div>
+              <dt>Situação</dt>
+              <dd>
+                {% if caso.cancelado_em %}
+                  Cancelado em {{ caso.cancelado_em|date:"d/m/Y H:i" }}: {{ caso.motivo_cancelamento }}
+                {% else %}
+                  Em aberto
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
+    {% endif %}
   </div>
 
   {% if da_equipe %}
@@ -130,33 +261,43 @@
     </p>
     {% if confirmacao_em_risco %}
       <div class="erros" role="alert">
-        As pessoas que ainda podem confirmar não são suficientes. O caso precisa da revisão do analista.
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>As pessoas que ainda podem confirmar não são suficientes. O caso precisa da revisão do analista.</div>
       </div>
     {% endif %}
     <div class="rolagem">
       <table>
+        <caption class="so-leitor">Confirmações das pessoas de confiança</caption>
         <thead>
           <tr>
-            <th>Pessoa de confiança</th>
-            <th>Resposta</th>
-            <th>Quando</th>
-            <th>Observação</th>
+            <th scope="col">Pessoa de confiança</th>
+            <th scope="col">Resposta</th>
+            <th scope="col">Quando</th>
+            <th scope="col">Observação</th>
           </tr>
         </thead>
         <tbody>
           {% for linha in confirmacoes %}
             <tr>
-              <td>{{ linha.pessoa.get_full_name }}</td>
+              <td><strong>{{ linha.pessoa.get_full_name }}</strong></td>
               {% if linha.resposta %}
-                <td>{% if linha.resposta.confirma %}Confirmou{% else %}Não confirmou{% endif %}</td>
-                <td>{{ linha.resposta.respondida_em|date:"d/m/Y H:i" }}</td>
+                <td>
+                  {% if linha.resposta.confirma %}
+                    <span class="selo selo-ok">Confirmou</span>
+                  {% else %}
+                    <span class="selo selo-erro">Não confirmou</span>
+                  {% endif %}
+                </td>
+                <td class="num"><time datetime="{{ linha.resposta.respondida_em|date:'c' }}">{{ linha.resposta.respondida_em|date:"d/m/Y H:i" }}</time></td>
                 <td>{{ linha.resposta.observacao|default:"Nenhuma" }}</td>
               {% else %}
-                <td>Pendente</td>
+                <td><span class="selo">Pendente</span></td>
                 <td></td>
                 <td></td>
               {% endif %}
             </tr>
+          {% empty %}
+            <tr><td class="sem-dados" colspan="4">O titular não indicou pessoas de confiança neste cadastro.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -166,10 +307,12 @@
     <div class="pilha">
       {% for mensagem in mensagens %}
         {% include "cartorio/_mensagem.html" %}
+      {% empty %}
+        <p class="vazio">Nenhuma mensagem foi registrada para este caso.</p>
       {% endfor %}
     </div>
-    <p><a href="{% url 'casos' %}">Voltar para a lista de casos</a></p>
+    <p class="voltar"><a href="{% url 'casos' %}">Voltar para a lista de casos</a></p>
   {% else %}
-    <p><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+    <p class="voltar"><a href="{% url 'painel' %}">Voltar para o painel</a></p>
   {% endif %}
 {% endblock %}

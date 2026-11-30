@@ -2,22 +2,23 @@
 {# Reused snippet: shows the data of one registration version. #}
 <div class="rolagem">
   <table>
+    <caption class="so-leitor">Beneficiários da versão {{ versao.numero }}</caption>
     <thead>
       <tr>
-        <th>Beneficiário</th>
-        <th>País</th>
-        <th>Nascimento</th>
-        <th>Percentual</th>
-        <th>Observação</th>
+        <th scope="col">Beneficiário</th>
+        <th scope="col">País</th>
+        <th scope="col">Nascimento</th>
+        <th scope="col">Percentual</th>
+        <th scope="col">Observação</th>
       </tr>
     </thead>
     <tbody>
       {% for b in versao.beneficiarios.all %}
         <tr>
-          <td>{{ b.nome }}</td>
+          <td><strong>{{ b.nome }}</strong></td>
           <td>{{ b.nome_pais }}</td>
-          <td>{{ b.data_nascimento|date:"d/m/Y" }}</td>
-          <td>{{ b.percentual|floatformat:"-2" }}%</td>
+          <td class="num"><time datetime="{{ b.data_nascimento|date:'Y-m-d' }}">{{ b.data_nascimento|date:"d/m/Y" }}</time></td>
+          <td class="num">{{ b.percentual|floatformat:"-2" }}%</td>
           <td>
             {% if b.representante %}
               Representante: {{ b.representante.get_full_name }}
@@ -33,10 +34,15 @@
   </table>
 </div>
 
-<p>
-  <strong>Pessoas de confiança:</strong>
-  {% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.
-</p>
-{% if versao.instrucoes %}
-  <p><strong>Instruções:</strong> {{ versao.instrucoes }}</p>
-{% endif %}
+<dl class="dados texto">
+  <div>
+    <dt>Pessoas de confiança</dt>
+    <dd>{% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+  </div>
+  {% if versao.instrucoes %}
+    <div>
+      <dt>Instruções</dt>
+      <dd>{{ versao.instrucoes }}</dd>
+    </div>
+  {% endif %}
+</dl>

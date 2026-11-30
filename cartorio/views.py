@@ -10,9 +10,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from cartorio import estados
+from cartorio import estados, papeis, trilha
+from cartorio.auditoria import verificar
 from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
 from cartorio.confirmacoes import (
     casos_aguardando_resposta,
@@ -20,10 +23,18 @@ from cartorio.confirmacoes import (
     responder,
     situacao_das_confirmacoes,
 )
-from cartorio.demo import GRUPOS, PERFIS_DEMO
+from cartorio.demo import PAPEIS_DEMO, PERFIS_DEMO
+from cartorio.etapas import etapas_do_pedido, resumo_das_etapas
 from cartorio.exigencias import minimo_de_confirmacoes
-from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, Usuario, VersaoCadastro
+from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, RegistroAuditoria, Usuario, VersaoCadastro
 from cartorio.paises import PAISES
+from cartorio.parecer import (
+    aguarda_revisao,
+    apresentar,
+    pedidos_aguardando_revisao,
+    registrar_revisao,
+    ultimo_parecer,
+)
 from cartorio.pedidos import (
     CondicaoNaoAtendida,
     abrir_caso,
@@ -32,40 +43,84 @@ from cartorio.pedidos import (
     titulares_sem_caso_aberto,
     vinculos,
 )
-from cartorio.permissoes import papel_exigido
+from cartorio.permissoes import acao_exigida, registrar_negado
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
 
 # Quantas linhas de beneficiário o formulário mostra.
 # How many beneficiary rows the form shows.
 LINHAS_BENEFICIARIOS = 5
 
-# Papéis da equipe da estrutura de investimento, que acompanham todos os casos.
-# Roles of the investment structure staff, who follow every case.
-EQUIPE = ("assessor", "analista", "auditor")
+# Papéis da equipe da estrutura de investimento, que acompanham todos os casos (ver cartorio/papeis.py).
+# Roles of the investment structure staff, who follow every case (see cartorio/papeis.py).
+EQUIPE = papeis.EQUIPE
 
-# Quem pode comunicar um evento pela tela.
-# Who can report an event from the screen.
-COMUNICANTES = ("assessor", "beneficiario", "representante")
+# Quantos registros a tela da trilha de auditoria mostra, dos mais recentes para os mais antigos.
+# How many records the audit trail screen shows, from the most recent to the oldest.
+REGISTROS_NA_TELA = 200
+
 
 
 def inicio(request):
-    """Página inicial: lista os perfis de demonstração, agrupados por família.
+    """Tela de entrada: primeiro o papel, depois a pessoa.
 
-    Home page: lists the demo profiles, grouped by family.
+    Sem o parâmetro "papel", mostra os sete papéis. Papel com um só perfil já
+    traz o botão de entrar. Com o parâmetro, mostra as pessoas daquele papel.
+
+    Entry screen: first the role, then the person.
+
+    Without the "papel" parameter, it shows the seven roles. A role with a
+    single profile already carries the sign-in button. With the parameter, it
+    shows the people in that role.
     """
     existentes = {usuario.username: usuario for usuario in Usuario.objects.filter(demo=True)}
-    grupos = []
-    for nome in GRUPOS:
+    nomes = dict(Usuario.Papel.choices)
+    papeis = []
+    for codigo, descricao in PAPEIS_DEMO:
         perfis = [
-            {"usuario": existentes[perfil["username"]], "descricao": perfil["descricao"]}
+            {"usuario": existentes[perfil["username"]], "descricao": perfil["descricao"], "grupo": perfil["grupo"]}
             for perfil in PERFIS_DEMO
-            if perfil["grupo"] == nome and perfil["username"] in existentes
+            if perfil["papel"] == codigo and perfil["username"] in existentes
         ]
         if perfis:
-            grupos.append({"nome": nome, "perfis": perfis})
-    return render(request, "cartorio/inicio.html", {"grupos": grupos})
+            papeis.append({
+                "codigo": codigo,
+                "nome": nomes[codigo],
+                "descricao": descricao,
+                "perfis": perfis,
+                "unico": perfis[0] if len(perfis) == 1 else None,
+                # A tela de entrada separa a equipe da estrutura dos clientes e da família.
+                # The entry screen separates the structure's staff from clients and family.
+                "equipe": codigo in EQUIPE,
+            })
+
+    pedido = request.GET.get("papel", "")
+    contexto = {
+        "papeis": papeis,
+        "escolhido": next((papel for papel in papeis if papel["codigo"] == pedido), None),
+        "desatualizada": request.GET.get("desatualizada") == "1",
+    }
+    return render(request, "cartorio/inicio.html", contexto)
 
 
+def pagina_desatualizada(request, reason=""):
+    """Chamada pelo Django quando um formulário chega com o código de segurança vencido.
+
+    Acontece quando a pessoa troca de perfil e depois usa um formulário de
+    uma página aberta antes, que era de outro perfil. Nada é executado: a
+    pessoa vai para a tela de entrada, com um aviso. Entrar e sair de um
+    perfil não passam por aqui (ver entrar_como).
+
+    Called by Django when a form arrives with an expired security token.
+
+    It happens when the person switches profile and then uses a form from a
+    page opened earlier, which belonged to another profile. Nothing is
+    executed: the person goes to the entry screen, with a notice. Signing in
+    and out of a profile never get here (see entrar_como).
+    """
+    return redirect(reverse("inicio") + "?desatualizada=1")
+
+
+@csrf_exempt
 @require_POST
 def entrar_como(request, username):
     """Entra como um perfil de demonstração, sem senha.
@@ -73,10 +128,22 @@ def entrar_como(request, username):
     Só vale para perfis fictícios (demo=True) que não são administradores.
     É o acesso de teste pronto exigido pelo edital (item 9.2-A, letra d).
 
+    Esta ação não confere o código de segurança dos formulários (CSRF). O
+    Django troca esse código a cada login, então qualquer página aberta antes
+    da última troca de perfil teria o botão de entrar recusado. Como os perfis
+    são públicos, fictícios e sem senha, o código não protegeria nada aqui.
+    Todas as ações que alteram dados continuam conferindo o código.
+
     Signs in as a demo profile, with no password.
 
     Only works for fictional profiles (demo=True) that are not administrators.
     This is the ready-made test access required by the rules (item 9.2-A, d).
+
+    This action does not check the form security token (CSRF). Django rotates
+    that token on every login, so any page opened before the last profile
+    switch would have its sign-in button refused. Since the profiles are
+    public, fictional and password-free, the token would protect nothing
+    here. Every action that changes data still checks the token.
     """
     try:
         usuario = Usuario.objects.get(
@@ -88,17 +155,38 @@ def entrar_como(request, username):
         )
     except Usuario.DoesNotExist:
         raise Http404("Perfil de demonstração não encontrado.")
+
+    # Guarda quem estava antes, para o painel avisar da troca uma única vez.
+    # Keeps who was there before, so the dashboard announces the switch only once.
+    anterior = request.session.get("perfil_anterior", "")
+    if request.user.is_authenticated and request.user.pk != usuario.pk:
+        anterior = request.user.rotulo
+
     login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
+    request.session.pop("perfil_anterior", None)
+    request.session["perfil_trocado"] = {"anterior": anterior if anterior != usuario.rotulo else ""}
     return redirect("painel")
 
 
+@csrf_exempt
 @require_POST
 def sair(request):
     """Sai do perfil atual e volta para a escolha de perfis.
 
+    Como entrar_como, não confere o código de segurança: sair de um perfil
+    fictício a partir de uma página antiga não pode dar erro.
+
     Signs out of the current profile and goes back to the profile picker.
+
+    Like entrar_como, it does not check the security token: leaving a
+    fictional profile from an old page must not fail.
     """
+    anterior = request.user.rotulo if request.user.is_authenticated else ""
     logout(request)
+    # A sessão antiga foi apagada. Na nova, fica só o nome de quem saiu, para o aviso de troca.
+    # The old session was erased. The new one keeps only the name of who left, for the switch notice.
+    if anterior:
+        request.session["perfil_anterior"] = anterior
     return redirect("inicio")
 
 
@@ -109,10 +197,15 @@ def painel(request):
     Dashboard of the signed-in profile: the notices received and the role's actions.
     """
     contexto = {
+        # Só existe logo depois de entrar: sai da sessão ao ser mostrado.
+        # Only present right after signing in: it leaves the session once shown.
+        "troca": request.session.pop("perfil_trocado", None),
         "avisos": Mensagem.objects.filter(destinatario=request.user).select_related("caso"),
         "aguardando_resposta": casos_aguardando_resposta(request.user),
+        "aguardando_revisao": (
+            pedidos_aguardando_revisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
-        "pode_comunicar": request.user.papel in COMUNICANTES,
+        "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
     }
     return render(request, "cartorio/painel.html", contexto)
 
@@ -122,7 +215,7 @@ def painel(request):
 # RF1: beneficiary registration, with history.
 # ---------------------------------------------------------------------------
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro(request):
     """Mostra a versão vigente do cadastro do titular e o histórico de versões.
 
@@ -136,7 +229,7 @@ def cadastro(request):
     return render(request, "cartorio/cadastro.html", contexto)
 
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro_versao(request, numero):
     """Mostra uma versão antiga do cadastro, só para leitura.
 
@@ -147,7 +240,7 @@ def cadastro_versao(request, numero):
     return render(request, "cartorio/cadastro_versao.html", {"versao": versao, "vigente": vigente})
 
 
-@papel_exigido("titular")
+@acao_exigida(trilha.ALTERAR_CADASTRO)
 def cadastro_editar(request):
     """Formulário de alteração: salvar sempre cria uma versão nova.
 
@@ -333,8 +426,8 @@ PROXIMO_PASSO = {
     estados.EVENTO_COMUNICADO: "O primeiro passo é provar a sua identidade. Comece quando se sentir à vontade.",
     estados.EM_VERIFICACAO: "Agora envie os documentos pedidos e faça a prova facial. Tudo aqui é simulado.",
     estados.AGUARDANDO_CONFIRMACOES: "Recebemos os documentos. Agora as pessoas de confiança precisam confirmar o evento.",
-    estados.EM_PARECER: "O pedido está sendo analisado conforme as regras.",
-    estados.PRAZO_CONTESTACAO: "O pedido foi aprovado e está no prazo em que pode ser contestado.",
+    estados.EM_PARECER: "O pedido foi analisado conforme as regras e tem pendências. Veja o parecer abaixo.",
+    estados.PRAZO_CONTESTACAO: "O pedido foi aprovado pelas regras e está no prazo em que pode ser contestado.",
     estados.REVISAO_HUMANA: "O pedido foi contestado e está em revisão por uma pessoa da equipe.",
     estados.AGUARDANDO_ESCOLHA: "O pedido está liberado. Falta escolher entre portabilidade e resgate.",
     estados.EXECUTADO: "O pedido foi concluído.",
@@ -342,7 +435,7 @@ PROXIMO_PASSO = {
 }
 
 
-@papel_exigido(*COMUNICANTES)
+@acao_exigida(estados.COMUNICAR_EVENTO)
 def comunicar_evento(request):
     """Abre o caso de um titular (transição 1).
 
@@ -379,6 +472,7 @@ def comunicar_evento(request):
             except CondicaoNaoAtendida as recusa:
                 erro = str(recusa)
             except PermissionDenied:
+                registrar_negado(request)
                 erro = TITULAR_NAO_LOCALIZADO
 
     contexto = {
@@ -391,7 +485,7 @@ def comunicar_evento(request):
     return render(request, "cartorio/comunicar.html", contexto)
 
 
-@papel_exigido(*EQUIPE)
+@acao_exigida(papeis.VER_CASOS)
 def casos(request):
     """Lista de todos os casos, para a equipe da estrutura.
 
@@ -432,6 +526,10 @@ def caso(request, codigo):
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
             "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
             "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            # Trilho de etapas do pedido e a frase que resume a posição nele.
+            # Step track of the request and the sentence that sums up the position on it.
+            "etapas": etapas_do_pedido(pedido.estado),
+            "etapas_resumo": resumo_das_etapas(pedido.estado),
             # O beneficiário vê só a contagem das confirmações, nunca quem respondeu.
             # The beneficiary sees only the confirmation count, never who answered.
             "aguarda_confirmacoes": pedido.estado == estados.AGUARDANDO_CONFIRMACOES,
@@ -440,9 +538,15 @@ def caso(request, codigo):
             # O percentual só aparece para o beneficiário depois da prova de identidade.
             # The percentage is only shown to the beneficiary after the identity check.
             "mostrar_percentual": da_equipe or identidade_provada(pedido),
+            "parecer": apresentar(ultimo_parecer(pedido)),
+            "pode_revisar": request.user.papel == Usuario.Papel.ANALISTA and aguarda_revisao(pedido),
+            "revisoes": pedido.revisoes.select_related("analista") if da_equipe else [],
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
+        # A pessoa recebe "não encontrado", mas a tentativa fica na trilha de auditoria.
+        # The person gets "not found", but the attempt goes into the audit trail.
+        registrar_negado(request, caso=registro)
         raise Http404("Caso não encontrado.")
     maior_exigencia = max((cartao["confirmacoes_exigidas"] or 0 for cartao in cartoes), default=0)
 
@@ -454,6 +558,9 @@ def caso(request, codigo):
         "confirmacoes": confirmacoes if da_equipe else [],
         "confirmacoes_positivas": positivas,
         "confirmacoes_negativas": negativas,
+        # O texto do topo muda quando o caso já reuniu as confirmações que a regra exige.
+        # The text at the top changes once the case has gathered the confirmations the rule requires.
+        "evento_confirmado": maior_exigencia > 0 and positivas >= maior_exigencia,
         # Se as pessoas que ainda podem confirmar não bastam, a equipe precisa agir.
         # If the people who can still confirm are not enough, the staff must act.
         "confirmacao_em_risco": len(confirmacoes) - negativas < maior_exigencia,
@@ -472,6 +579,7 @@ def pedido_iniciar(request, codigo, pedido_id):
     try:
         executar(pedido, estados.INICIAR_VERIFICACAO, request.user)
     except PermissionDenied:
+        registrar_negado(request, pedido=pedido)
         raise Http404("Pedido não encontrado.")
     except estados.TransicaoInvalida:
         # Dois cliques no botão: o pedido já saiu deste estado, e a página só é recarregada.
@@ -480,7 +588,7 @@ def pedido_iniciar(request, codigo, pedido_id):
     return redirect("caso", codigo=codigo.upper())
 
 
-@papel_exigido(*EQUIPE)
+@acao_exigida(papeis.VER_CAIXA_DE_SAIDA)
 def caixa_saida(request):
     """Caixa de saída simulada: tudo o que o sistema teria enviado.
 
@@ -488,6 +596,24 @@ def caixa_saida(request):
     """
     mensagens = Mensagem.objects.select_related("caso", "destinatario")
     return render(request, "cartorio/caixa_saida.html", {"mensagens": mensagens})
+
+
+@acao_exigida(papeis.VER_TRILHA)
+def trilha_auditoria(request):
+    """Trilha de auditoria, para o auditor: o resultado da conferência e os registros (RF6).
+
+    A conferência roda a cada abertura da página, sobre a trilha inteira.
+
+    Audit trail, for the auditor: the check result and the records (RF6).
+
+    The check runs every time the page opens, over the whole trail.
+    """
+    registros = (
+        RegistroAuditoria.objects.select_related("caso", "pedido__beneficiario", "ator")
+        .order_by("-sequencia")[:REGISTROS_NA_TELA]
+    )
+    contexto = {"resultado": verificar(), "registros": registros, "limite": REGISTROS_NA_TELA}
+    return render(request, "cartorio/trilha.html", contexto)
 
 
 def recebi_aviso(request):
@@ -515,6 +641,10 @@ def recebi_aviso(request):
         # A trusted person who types the code goes to the confirmation screen.
         if registro is not None and e_pessoa_de_confianca(registro, request.user):
             return redirect("confirmacao", codigo=registro.codigo)
+        if registro is not None:
+            # O código existe, mas a pessoa não tem vínculo com o caso: a resposta é a mesma de um código errado.
+            # The code exists, but the person has no link to the case: the answer is the same as for a wrong code.
+            registrar_negado(request, caso=registro)
         erro = AVISO_NAO_LOCALIZADO
     return render(request, "cartorio/recebi_aviso.html", {"codigo": codigo, "erro": erro})
 
@@ -532,6 +662,7 @@ def _pedido_do_responsavel(request, codigo, pedido_id):
     pedido = get_object_or_404(Pedido.objects.select_related("caso", "beneficiario"),
                                pk=pedido_id, caso__codigo=codigo.upper())
     if estados.RESPONSAVEL not in vinculos(pedido, request.user):
+        registrar_negado(request, pedido=pedido)
         raise Http404("Pedido não encontrado.")
     return pedido
 
@@ -609,6 +740,7 @@ def confirmacao(request, codigo):
     """
     registro = get_object_or_404(Caso.objects.select_related("titular", "versao"), codigo=codigo.upper())
     if not e_pessoa_de_confianca(registro, request.user):
+        registrar_negado(request, caso=registro)
         raise Http404("Caso não encontrado.")
 
     erro = ""
@@ -623,6 +755,11 @@ def confirmacao(request, codigo):
                 return redirect("confirmacao", codigo=registro.codigo)
             except CondicaoNaoAtendida as recusa:
                 erro = str(recusa)
+            except PermissionDenied:
+                # Separação de funções: quem comunicou ou tem a receber no caso não confirma.
+                # Separation of duties: whoever reported or stands to receive in the case does not confirm.
+                registrar_negado(request, caso=registro)
+                raise
 
     contexto = {
         "caso": registro,
@@ -630,3 +767,28 @@ def confirmacao(request, codigo):
         "erro": erro,
     }
     return render(request, "cartorio/confirmacao.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# Parecer do motor de regras e revisão do analista.
+# Rules engine opinion and analyst review.
+# ---------------------------------------------------------------------------
+
+@require_POST
+@acao_exigida(estados.REGISTRAR_REVISAO)
+def revisao_registrar(request, codigo, pedido_id):
+    """Transição 6: a analista registra a revisão e o motor avalia o pedido de novo.
+
+    Transition 6: the analyst records the review and the engine evaluates the request again.
+    """
+    pedido = get_object_or_404(Pedido, pk=pedido_id, caso__codigo=codigo.upper())
+    escolha = request.POST.get("resultado", "")
+    if escolha in ("aprovar", "reprovar"):
+        try:
+            registrar_revisao(pedido, request.user, aprovada=(escolha == "aprovar"),
+                              justificativa=request.POST.get("justificativa", ""))
+        except CondicaoNaoAtendida:
+            # Sem justificativa ou sem revisão pendente: nada é gravado.
+            # No justification or no pending review: nothing is stored.
+            pass
+    return redirect("caso", codigo=codigo.upper())

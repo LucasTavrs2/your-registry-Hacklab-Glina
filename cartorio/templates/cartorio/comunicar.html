@@ -3,52 +3,69 @@
 {# RF2: comunicação do evento. O assessor escolhe o titular; os demais digitam o nome. #}
 {# RF2: event report. The advisor picks the holder; everyone else types the name. #}
 
-{% block titulo %}Comunicar um falecimento · Cartório Digital{% endblock %}
+{% block titulo %}Comunicar um falecimento - Your Registry{% endblock %}
 
-{% block conteudo %}
+{% block cabecalho %}
   <h1>Comunicar um falecimento</h1>
   <p class="lead">
     Ao comunicar, você abre um caso. Os beneficiários são avisados, e a
     informação ainda precisa ser confirmada por duas pessoas de confiança do
     titular antes de qualquer decisão.
   </p>
+{% endblock %}
 
-  {% if erro %}
-    <div class="erros" role="alert">{{ erro }}</div>
-  {% endif %}
-
-  <form method="post">
-    {% csrf_token %}
-
-    {% if eh_assessor %}
-      <label for="titular">Titular que faleceu</label>
-      <select id="titular" name="titular" class="campo-curto" required>
-        <option value="">Escolha</option>
-        {% for titular in titulares %}
-          <option value="{{ titular.pk }}">{{ titular.get_full_name }}</option>
-        {% endfor %}
-      </select>
-      <p class="ajuda">A lista mostra os titulares com cadastro de beneficiários e sem caso em aberto.</p>
-    {% else %}
-      <label for="nome">Nome completo de quem faleceu</label>
-      <input type="text" id="nome" name="nome" class="campo-curto" value="{{ nome }}" autocomplete="off" required>
-      <p class="ajuda">Escreva o nome e o sobrenome, como no documento da pessoa.</p>
+{% block conteudo %}
+  <div class="formulario">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
     {% endif %}
 
-    <label for="relato">Como você soube (opcional)</label>
-    <textarea id="relato" name="relato" rows="3">{{ relato }}</textarea>
+    <div class="cartao">
+      <form method="post">
+        {% csrf_token %}
+        <div class="empilhados">
+          {% if eh_assessor %}
+            <div>
+              <label for="titular">Titular que faleceu</label>
+              <select id="titular" name="titular" class="campo-curto" required aria-describedby="ajuda-titular">
+                <option value="">Escolha</option>
+                {% for titular in titulares %}
+                  <option value="{{ titular.pk }}">{{ titular.get_full_name }}</option>
+                {% endfor %}
+              </select>
+              <p class="ajuda" id="ajuda-titular">A lista mostra os titulares com cadastro de beneficiários e sem caso em aberto.</p>
+            </div>
+          {% else %}
+            <div>
+              <label for="nome">Nome completo de quem faleceu</label>
+              <input type="text" id="nome" name="nome" class="campo-curto" value="{{ nome }}" autocomplete="off" spellcheck="false" required
+                     aria-describedby="ajuda-nome">
+              <p class="ajuda" id="ajuda-nome">Escreva o nome e o sobrenome, como no documento da pessoa.</p>
+            </div>
+          {% endif %}
 
-    <label class="marcar">
-      <input type="checkbox" name="ciente" value="sim" required>
-      <span>
-        Declaro que esta informação é verdadeira até onde eu sei. Entendo que ela
-        fica registrada com o meu nome e que o caso é cancelado se o evento não for confirmado.
-      </span>
-    </label>
+          <div>
+            <label for="relato">Como você soube (opcional)</label>
+            <textarea id="relato" name="relato" rows="3" autocomplete="off">{{ relato }}</textarea>
+          </div>
 
-    <div class="acoes">
-      <button type="submit">Comunicar e abrir o caso</button>
-      <a class="botao secundario" href="{% url 'painel' %}">Cancelar</a>
+          <label class="marcar">
+            <input type="checkbox" name="ciente" value="sim" required>
+            <span>
+              Declaro que esta informação é verdadeira até onde eu sei. Entendo que ela
+              fica registrada com o meu nome e que o caso é cancelado se o evento não for confirmado.
+            </span>
+          </label>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Comunicar e abrir o caso</button>
+          <a class="botao discreto" href="{% url 'painel' %}">Cancelar</a>
+        </div>
+      </form>
     </div>
-  </form>
+  </div>
 {% endblock %}

@@ -32,6 +32,36 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
 
+# No Render, o endereço público do serviço chega nesta variável, preenchida pelo próprio Render.
+# On Render, the service's public address arrives in this variable, set by Render itself.
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    # O Render recebe o acesso em HTTPS e repassa ao Django por dentro. Este cabeçalho
+    # diz ao Django que o acesso original era seguro; sem isso, todo formulário é recusado.
+    # Render receives the request over HTTPS and forwards it to Django internally. This
+    # header tells Django the original request was secure; without it, every form is refused.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_TRUSTED_ORIGINS = [f"https://{RENDER_HOST}"]
+    # Os cookies de sessão e de formulário só trafegam em HTTPS.
+    # Session and form cookies only travel over HTTPS.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Depois da primeira visita, o navegador só aceita falar com este endereço em HTTPS, por 30 dias.
+    # After the first visit, the browser only agrees to talk to this address over HTTPS, for 30 days.
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+# Três avisos do "check --deploy" que não se aplicam a este protótipo:
+# security.W008: o Render já redireciona HTTP para HTTPS antes de o acesso chegar ao Django.
+# security.W021: a lista de pré-carga de HSTS dos navegadores é para domínio próprio, e o endereço é do Render.
+# mail.E001: o protótipo não envia e-mail. Os avisos às pessoas aparecem só na tela, na caixa de saída.
+# Three "check --deploy" warnings that do not apply to this prototype:
+# security.W008: Render already redirects HTTP to HTTPS before the request reaches Django.
+# security.W021: the browsers' HSTS preload list is for an owned domain, and the address belongs to Render.
+# mail.E001: the prototype sends no email. Notices to people appear only on screen, in the outbox.
+SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021", "mail.E001"]
+
 
 # Application definition
 
@@ -42,17 +72,21 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'cartorio',    
+    'cartorio',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Entrega os arquivos estáticos em produção, sem servidor à parte. Fica logo depois do SecurityMiddleware.
+    # Serves the static files in production, with no separate server. It goes right after SecurityMiddleware.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'cartorio.middleware.SemCacheMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -128,6 +162,21 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Pasta onde o comando collectstatic junta os arquivos estáticos no deploy. Não vai para o repositório.
+# Folder where the collectstatic command gathers the static files on deploy. It is not committed.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Os arquivos estáticos são entregues comprimidos pelo WhiteNoise.
+# The static files are served compressed by WhiteNoise.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -137,3 +186,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+CSRF_FAILURE_VIEW = "cartorio.views.pagina_desatualizada"
