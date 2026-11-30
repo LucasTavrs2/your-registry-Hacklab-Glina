@@ -32,6 +32,22 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
 
+# No Render, o endereço público do serviço chega nesta variável, preenchida pelo próprio Render.
+# On Render, the service's public address arrives in this variable, set by Render itself.
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    # O Render recebe o acesso em HTTPS e repassa ao Django por dentro. Este cabeçalho
+    # diz ao Django que o acesso original era seguro; sem isso, todo formulário é recusado.
+    # Render receives the request over HTTPS and forwards it to Django internally. This
+    # header tells Django the original request was secure; without it, every form is refused.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_TRUSTED_ORIGINS = [f"https://{RENDER_HOST}"]
+    # Os cookies de sessão e de formulário só trafegam em HTTPS.
+    # Session and form cookies only travel over HTTPS.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 
 # Application definition
 
@@ -42,11 +58,14 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'cartorio',    
+    'cartorio',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Entrega os arquivos estáticos em produção, sem servidor à parte. Fica logo depois do SecurityMiddleware.
+    # Serves the static files in production, with no separate server. It goes right after SecurityMiddleware.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -128,6 +147,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Pasta onde o comando collectstatic junta os arquivos estáticos no deploy. Não vai para o repositório.
+# Folder where the collectstatic command gathers the static files on deploy. It is not committed.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Os arquivos estáticos são entregues comprimidos pelo WhiteNoise.
+# The static files are served compressed by WhiteNoise.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 
 # Email
