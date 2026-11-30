@@ -6,6 +6,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0F172A">
+  {# Marca que o navegador roda JavaScript. Só então o menu do celular fica recolhido atrás do botão. #}
+  {# Flags that the browser runs JavaScript. Only then is the mobile menu collapsed behind the button. #}
+  <script>document.documentElement.className += " js";</script>
   <title>{% block titulo %}Your Registry{% endblock %}</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cpath d='M9 9l7 8 7-8M16 17v7' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -179,10 +182,28 @@
     .menu a[aria-current] { color: var(--topo-texto); background: rgb(255 255 255 / 0.14); }
     .sessao { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3) var(--e4); }
     .sessao form { margin: 0; }
+    /* Em tela larga a gaveta não existe para o layout: o menu e o perfil ficam direto na linha do cabeçalho. */
+    /* On wide screens the drawer does not exist for layout: the menu and the profile sit directly on the header row. */
+    .gaveta { display: contents; }
+    /* Botão que abre o menu no celular. Só aparece em tela estreita e com JavaScript. */
+    /* Button that opens the menu on phones. It only shows on narrow screens and with JavaScript. */
+    .topo .abre-menu {
+      display: none;
+      align-items: center;
+      gap: var(--e2);
+      min-height: 44px;
+      padding: 6px 10px 6px 6px;
+      background: transparent;
+      border: 1px solid var(--topo-borda);
+      color: var(--topo-texto);
+    }
+    .topo .abre-menu:hover { background: rgb(255 255 255 / 0.1); border-color: var(--topo-suave); color: var(--topo-texto); }
+    .abre-menu .icone { width: 20px; height: 20px; }
+    .abre-menu[aria-expanded="true"] .icone-abrir, .abre-menu[aria-expanded="false"] .icone-fechar { display: none; }
     /* Quem está usando o sistema: fica no cabeçalho, em todas as telas. */
     /* Who is using the system: stays in the header, on every screen. */
     .quem { display: flex; align-items: center; gap: var(--e3); margin: 0; line-height: 1.3; }
-    .quem .iniciais {
+    .quem .iniciais, .abre-menu .iniciais {
       flex: none;
       display: grid;
       place-items: center;
@@ -195,6 +216,7 @@
       font-weight: 600;
       letter-spacing: 0.02em;
     }
+    .abre-menu .iniciais { width: 30px; height: 30px; font-size: 0.75rem; }
     .quem > span:last-child { min-width: 0; }
     .quem strong { display: block; font-size: 0.9375rem; }
     .quem .papel-de { display: block; font-size: 0.8125rem; color: var(--topo-suave); }
@@ -624,6 +646,29 @@
       .sessao { margin-left: 0; width: 100%; flex-wrap: nowrap; justify-content: space-between; }
       .quem { min-width: 0; }
       .sessao form { flex: none; }
+      /* No celular, o cabeçalho mostra só a marca e o botão do menu. Ao abrir, aparecem */
+      /* o perfil, os itens do menu e a troca de perfil, um abaixo do outro. */
+      /* On phones, the header shows only the brand and the menu button. When opened, the */
+      /* profile, the menu items and the profile switch appear, one below the other. */
+      .js .abre-menu { display: inline-flex; margin-left: auto; }
+      .js .gaveta { display: none; }
+      .js .topo.aberto .gaveta {
+        display: flex;
+        flex-direction: column;
+        flex-basis: 100%;
+        gap: var(--e3);
+        margin-top: var(--e2);
+        padding: var(--e4) 0 var(--e2);
+        border-top: 1px solid rgb(255 255 255 / 0.14);
+      }
+      .js .gaveta .sessao { display: contents; }
+      .js .gaveta .quem { order: 1; }
+      .js .gaveta .quem .iniciais { display: none; }
+      .js .gaveta nav { order: 2; }
+      .js .gaveta .sessao form { order: 3; }
+      .js .gaveta .menu { flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0 calc(-1 * var(--e3)); }
+      .js .gaveta .menu a { display: flex; align-items: center; min-height: 44px; font-size: 1rem; }
+      .js .gaveta .sessao button { width: 100%; min-height: 44px; }
       /* Tabela só de leitura: mantém a largura das colunas e rola de lado dentro da própria área. */
       /* Read-only table: keeps the column widths and scrolls sideways inside its own area. */
       .rolagem table { min-width: 560px; }
@@ -672,6 +717,8 @@
     <symbol id="i-erro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5h.01"/></symbol>
     <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
   <header class="topo">
@@ -681,6 +728,15 @@
         <span class="selo">Dados fictícios</span>
       </div>
       {% if user.is_authenticated %}
+        {# No celular, este botão abre e fecha o menu. As iniciais mostram quem está usando o sistema. #}
+        {# On phones, this button opens and closes the menu. The initials show who is using the system. #}
+        <button type="button" class="abre-menu" aria-expanded="false" aria-controls="menu-do-topo">
+          <span class="iniciais" aria-hidden="true">{{ user.first_name|first }}{{ user.last_name|first }}</span>
+          <svg class="icone icone-abrir" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icone icone-fechar" aria-hidden="true"><use href="#i-fechar"/></svg>
+          <span class="so-leitor">Menu</span>
+        </button>
+        <div class="gaveta" id="menu-do-topo">
         {# O menu mostra só o que o papel de quem entrou pode abrir. #}
         {# The menu shows only what the signed-in role can open. #}
         {% with atual=request.resolver_match.url_name %}
@@ -714,6 +770,7 @@
             <button type="submit" class="secundario pequeno">Trocar de perfil</button>
           </form>
         </div>
+        </div>
       {% endif %}
     </div>
   </header>
@@ -741,6 +798,27 @@
   </footer>
 
   <script>
+    // Menu do celular: o botão abre e fecha, e a tecla Esc fecha e devolve o foco ao botão.
+    // Mobile menu: the button opens and closes it, and the Esc key closes it and returns focus to the button.
+    (function () {
+      var botao = document.querySelector(".abre-menu");
+      if (!botao) { return; }
+      var topo = botao.closest(".topo");
+      function definir(aberto) {
+        topo.classList.toggle("aberto", aberto);
+        botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+      }
+      botao.addEventListener("click", function () {
+        definir(!topo.classList.contains("aberto"));
+      });
+      document.addEventListener("keydown", function (evento) {
+        if (evento.key === "Escape" && topo.classList.contains("aberto")) {
+          definir(false);
+          botao.focus();
+        }
+      });
+    })();
+
     // Depois do primeiro envio, o formulário não aceita outro: cada clique vira um registro que não se apaga.
     // After the first submission, the form takes no other: every click becomes a record that is never deleted.
     document.addEventListener("submit", function (evento) {
