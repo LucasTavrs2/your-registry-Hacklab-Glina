@@ -1,5 +1,5 @@
 {
-  "descricao": "Pais do beneficiario sem arquivo de regra cadastrado.",
+  "descricao": "Pais do beneficiario sem arquivo de regra cadastrado (NRT e um codigo inventado, sem arquivo em regras/).",
   "caso": {
     "caso_id": "CASO-F2",
     "pais_estrutura": "ALV",
@@ -10,8 +10,8 @@
       "data_aporte": "2024-05-28"
     },
     "beneficiario": {
-      "id": "BEN-SOFIA",
-      "pais": "CNV",
+      "id": "BEN-SEM-REGRA",
+      "pais": "NRT",
       "percentual": 20,
       "idade": 25,
       "representante_id": null

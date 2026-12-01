@@ -223,7 +223,9 @@ troca válida, troca inválida e caso aberto que não muda com a troca.
 Cada pessoa de confiança responde uma única vez. Se respostas "não confirmo"
 demais chegam, um pedido não tem mais como reunir as confirmações que a regra
 exige. Com três pessoas e duas confirmações exigidas, isso acontece na
-segunda resposta negativa.
+segunda resposta negativa. Em Costa Nova a regra pede as três, então basta
+uma resposta negativa para o pedido da Sofia parar, enquanto os de Clara e
+Tiago ainda podem seguir.
 
 O que a equipe faz:
 

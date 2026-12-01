@@ -15,6 +15,6 @@ justificativa é livre e não é comparado.
 
 - `decisao`: `aprova`, `nega` ou `pede_documentos`.
 - `revisao_analista`: `pendente`, `aprovada` ou `reprovada`.
-- `pendencias[].tipo`: `documento` (com `item`), `revisao_analista` ou `representante`.
+- `pendencias[].tipo`: `documento` (com `item`), `confirmacoes`, `revisao_analista` ou `representante`.
 - `exigencias.recebimento`: `direto`, `indireto` (por representante local) ou
   `representante_legal` (beneficiário menor).
