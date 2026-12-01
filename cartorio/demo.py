@@ -23,7 +23,7 @@ PAPEIS_DEMO = [
     ("titular", "Dono das cotas. Indica os beneficiários, os percentuais e as pessoas de confiança."),
     ("beneficiario", "Recebe o aviso, prova quem é, envia os documentos e acompanha o próprio pedido."),
     ("representante", "Age em nome de um beneficiário menor de idade, ou recebe por quem mora em país de recebimento indireto."),
-    ("pessoa_confianca", "Confirma ou não o falecimento. O titular indica três, e duas precisam confirmar."),
+    ("pessoa_confianca", "Confirma ou não o falecimento. O titular indica três, e pelo menos duas precisam confirmar."),
     ("assessor", "Comunica o falecimento e acompanha todos os casos."),
     ("analista", "Revisa os pedidos quando a regra do país exige."),
     ("auditor", "Consulta os casos e o histórico, sem alterar nada."),

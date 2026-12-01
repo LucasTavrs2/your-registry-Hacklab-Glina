@@ -23,7 +23,7 @@ from cartorio.cadastro import criar_versao
 from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import avancar_se_confirmado, responder
 from cartorio.contestacao import contestar, decidir, vencer_prazos
-from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
+from cartorio.models import Beneficiario, Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
 from cartorio.parecer import registrar_revisao
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
 from cartorio.saidas import escolher_saida
@@ -236,8 +236,9 @@ def test_transicao_07_parecer_aprova_e_abre_o_prazo_de_contestacao(cenario):
 
 
 def test_transicao_08_parecer_nega_e_encerra_o_pedido(cenario):
-    # Sofia mora em Costa Nova, que ainda não tem arquivo de regra: o motor nega.
-    # Sofia lives in Costa Nova, which has no rule file yet: the engine denies.
+    # A Sofia passa a morar em um país fictício que nunca tem arquivo de regra: o motor nega.
+    # Sofia now lives in a fictional country that never has a rule file: the engine denies.
+    Beneficiario.objects.filter(nome="Sofia Mendes").update(pais="NRT")
     caso = abrir_caso(cenario.p["alvaro"], comunicado_por=cenario.p["renato"])
     sofia = caso.pedidos.get(beneficiario__nome="Sofia Mendes")
     sofia = executar(sofia, e.INICIAR_VERIFICACAO, cenario.p["sofia"])

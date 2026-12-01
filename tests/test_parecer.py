@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from cartorio import estados as e
 from cartorio.confirmacoes import responder
-from cartorio.models import Parecer, Pedido, RevisaoAnalista, Usuario
+from cartorio.models import Beneficiario, Parecer, Pedido, RevisaoAnalista, Usuario
 from cartorio.parecer import aguarda_revisao, emitir_parecer, montar_caso, pedidos_aguardando_revisao, registrar_revisao
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, executar
 from cartorio.verificacao import concluir_envio, enviar_documento
@@ -20,6 +20,10 @@ from motor import avaliar, carregar_regras
 
 DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
 DATA_DE_REFERENCIA = date(2026, 11, 28)
+
+# País fictício que nunca tem arquivo de regra, para o teste não depender de Costa Nova ter ou não ter regra.
+# Fictional country that never has a rule file, so the test does not depend on Costa Nova having a rule or not.
+PAIS_SEM_REGRA = "NRT"
 
 
 @pytest.fixture
@@ -58,6 +62,11 @@ def mendes(perfis):
 
     Álvaro's case already with both confirmations, with beneficiaries in three countries.
     """
+    # A Sofia fica em um país fictício que nunca tem arquivo de regra, para o teste
+    # do país sem regra não depender de Costa Nova ter ou não ter regra.
+    # Sofia is placed in a fictional country that never has a rule file, so the
+    # no-rule test does not depend on Costa Nova having a rule or not.
+    Beneficiario.objects.filter(nome="Sofia Mendes").update(pais=PAIS_SEM_REGRA)
     caso = abrir_caso(perfis["alvaro"], comunicado_por=perfis["renato"])
     responder(caso, perfis["ivo"], confirma=True)
     responder(caso, perfis["nadia"], confirma=True)
@@ -167,7 +176,7 @@ def test_pais_sem_regra_o_motor_nega_e_encerra(mendes):
     assert pedido.estado == e.ENCERRADO
     parecer = pedido.pareceres.get()
     assert parecer.decisao == "nega"
-    assert "CNV" in parecer.resultado["justificativa"][0]["texto"]
+    assert PAIS_SEM_REGRA in parecer.resultado["justificativa"][0]["texto"]
 
 
 def test_adulto_de_alvor_na_estrutura_de_alvor_e_aprovado(mendes):

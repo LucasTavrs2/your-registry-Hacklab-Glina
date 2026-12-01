@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from cartorio import estados as e
 from cartorio.confirmacoes import responder
-from cartorio.models import DocumentoEnviado, Pedido, Usuario
+from cartorio.models import Beneficiario, DocumentoEnviado, Pedido, Usuario
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, executar
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
 
@@ -79,6 +79,9 @@ def test_beneficiaria_de_brisa_precisa_tambem_do_comprovante_de_vinculo(cenario)
 
 
 def test_pais_sem_regra_usa_a_lista_do_pais_da_estrutura(cenario):
+    # País fictício que nunca tem arquivo de regra, para o teste não depender de Costa Nova.
+    # Fictional country that never has a rule file, so the test does not depend on Costa Nova.
+    Beneficiario.objects.filter(nome="Sofia Mendes").update(pais="NRT")
     caso = abrir_caso(cenario.p["alvaro"], comunicado_por=cenario.p["renato"])
     sofia = caso.pedidos.get(beneficiario__nome="Sofia Mendes")
     assert _tipos(sofia) == DOCUMENTOS_DE_ALVOR

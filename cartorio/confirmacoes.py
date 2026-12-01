@@ -1,14 +1,14 @@
 """Confirmação do evento pelas pessoas de confiança (RF4).
 
 Cada pessoa indicada pelo titular responde uma vez: confirma ou não confirma.
-Quando o caso reúne as confirmações que a regra exige (duas de três, em Alvor
-e em Brisa), os pedidos que aguardavam seguem para o parecer.
+Quando o caso reúne as confirmações que a regra de um pedido exige (o número
+vem do arquivo de regra do país), esse pedido segue para o parecer.
 
 Confirmation of the event by the trusted people (RF4).
 
 Each person named by the holder answers once: confirms or does not confirm.
-When the case gathers the confirmations the rule requires (two out of three,
-in Alvor and in Brisa), the requests that were waiting move on to the opinion.
+When the case gathers the confirmations a request's rule requires (the number
+comes from the country's rule file), that request moves on to the opinion.
 """
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
