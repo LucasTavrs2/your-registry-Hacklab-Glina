@@ -37,7 +37,14 @@
   {% else %}
     <h1>Seu aviso</h1>
     <p class="lead">
-      {% if evento_confirmado %}
+      {# RF12: caso cancelado. A página diz o que aconteceu com os pedidos, mas não o motivo nem quem cancelou. #}
+      {# RF12: cancelled case. The page says what happened to the requests, but not the reason or who cancelled. #}
+      {% if caso.cancelado_em %}
+        O caso aberto com a comunicação do falecimento de {{ caso.titular.get_full_name }} foi cancelado em
+        <time class="num" datetime="{{ caso.cancelado_em|date:'c' }}">{{ caso.cancelado_em|date:"d/m/Y" }}</time>.
+        Os pedidos que estavam em andamento foram encerrados. Um pedido já executado não muda.
+        Esta página não informa o motivo do cancelamento: se tiver dúvidas, procure o assessor.
+      {% elif evento_confirmado %}
         Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu, e as pessoas
         que {{ caso.titular.first_name }} indicou confirmaram a informação.
         Sentimos muito pela sua perda. Abaixo está o andamento do seu pedido.
@@ -54,6 +61,18 @@
 {% block conteudo %}
   <div class="{% if da_equipe %}colunas{% else %}estreita{% endif %}">
     <div class="principal">
+      {# Fora da equipe, a pessoa só é avisada de que as datas deste caso estão adiantadas. #}
+      {# Outside the staff, the person is only told that this case's dates are moved forward. #}
+      {% if relogio.adiantados and not da_equipe %}
+        <div class="aviso" role="status">
+          <svg class="icone" aria-hidden="true"><use href="#i-relogio"/></svg>
+          <div>
+            <strong>Relógio de teste, simulado.</strong>
+            A equipe adiantou a data deste caso em {{ relogio.adiantados }} dia{{ relogio.adiantados|pluralize }}.
+            Para este caso, hoje é <span class="num">{{ relogio.hoje|date:"d/m/Y" }}</span>.
+          </div>
+        </div>
+      {% endif %}
       <h2>{% if da_equipe %}Pedidos dos beneficiários{% else %}Seu pedido{% endif %}</h2>
       <div class="pilha">
         {% for cartao in cartoes %}
@@ -72,7 +91,10 @@
 
             {% if cartao.etapas %}
               <div class="cartao-parte">
-                <p class="meta">{{ cartao.etapas_resumo }}</p>
+                <p class="meta">
+                  {{ cartao.etapas_resumo }}{% if cartao.prazo %}.
+                  {{ cartao.prazo.texto }}{% if not cartao.prazo.vencido %} para contestar{% endif %}{% endif %}
+                </p>
                 <ol class="etapas" aria-label="Etapas do pedido de {{ cartao.pedido.beneficiario.nome }}">
                   {% for etapa in cartao.etapas %}
                     <li class="etapa etapa-{{ etapa.situacao }}"{% if etapa.situacao == "atual" %} aria-current="step"{% endif %}>
@@ -95,6 +117,14 @@
               <div class="cartao-parte">
                 {% if cartao.responde %}
                   <p>{{ cartao.proximo_passo }}</p>
+                  {# RF13: a pessoa fica sabendo que o pedido parou, sem saber quem respondeu o quê. #}
+                  {# RF13: the person learns the request has stopped, without learning who answered what. #}
+                  {% if cartao.sem_confirmacao and not da_equipe %}
+                    <p>
+                      <strong>As respostas das pessoas de confiança não bastam para este pedido seguir.</strong>
+                      A equipe da estrutura vai analisar o caso antes de qualquer outro passo.
+                    </p>
+                  {% endif %}
                   {% if cartao.aguarda_confirmacoes and cartao.confirmacoes_exigidas %}
                     <p>
                       Confirmações recebidas: <strong>{{ confirmacoes_positivas }} de {{ cartao.confirmacoes_exigidas }}</strong>.
@@ -108,6 +138,9 @@
                   {% endif %}
                   {% if cartao.pode_enviar %}
                     <a class="botao justo" href="{% url 'verificacao' caso.codigo cartao.pedido.pk %}">Enviar documentos</a>
+                  {% endif %}
+                  {% if cartao.pode_escolher %}
+                    <a class="botao justo" href="{% url 'saida_escolher' caso.codigo cartao.pedido.pk %}">Ver as contas e escolher a saída</a>
                   {% endif %}
                   {% if cartao.mostrar_percentual and not da_equipe %}
                     <p>
@@ -130,6 +163,26 @@
             {% if cartao.parecer %}
               <div class="cartao-parte fundo-suave">
                 {% include "cartorio/_parecer.html" with parecer=cartao.parecer %}
+              </div>
+            {% endif %}
+
+            {# RF14: o representante cadastrado no pedido e o caminho para o assessor cadastrar quando falta. #}
+            {# RF14: the representative registered on the request and the way for the advisor to register one when missing. #}
+            {% if cartao.representante_cadastrado or cartao.pode_cadastrar_representante %}
+              <div class="cartao-parte">
+                {% if cartao.representante_cadastrado %}
+                  <p>
+                    <strong>Representante cadastrado:</strong>
+                    {{ cartao.representante_cadastrado.representante.get_full_name }},
+                    em <time class="num" datetime="{{ cartao.representante_cadastrado.registrado_em|date:'c' }}">{{ cartao.representante_cadastrado.registrado_em|date:"d/m/Y H:i" }}</time>{% if da_equipe %},
+                    por {{ cartao.representante_cadastrado.cadastrado_por.get_full_name }}{% endif %}.
+                    <span class="selo selo-contorno">{{ cartao.representante_cadastrado.regra }}</span>
+                  </p>
+                {% endif %}
+                {% if cartao.pode_cadastrar_representante %}
+                  <p>O parecer pede um representante para este pedido. Depois do cadastro, o motor de regras avalia de novo.</p>
+                  <a class="botao justo" href="{% url 'representante_cadastrar' caso.codigo cartao.pedido.pk %}">Cadastrar o representante</a>
+                {% endif %}
               </div>
             {% endif %}
 
@@ -177,6 +230,103 @@
               </div>
             {% endif %}
 
+            {# RF10: até quando o pedido pode ser contestado, e por qual regra. #}
+            {# RF10: until when the request can be contested, and under which rule. #}
+            {% if cartao.prazo %}
+              <div class="cartao-parte">
+                <p>
+                  <strong>Pode ser contestado até
+                  <time class="num" datetime="{{ cartao.prazo.limite|date:'Y-m-d' }}">{{ cartao.prazo.limite|date:"d/m/Y" }}</time>.</strong>
+                  {{ cartao.prazo.texto }}.
+                </p>
+                <p class="ajuda">
+                  {% if cartao.prazo.dias %}
+                    A regra {% if cartao.prazo.regra %}<span class="selo selo-contorno">{{ cartao.prazo.regra }}</span>{% endif %}
+                    dá {{ cartao.prazo.dias }} dias a partir da aprovação.
+                  {% endif %}
+                  {% if cartao.prazo.vencido %}
+                    O prazo terminou sem contestação, e o sistema libera o pedido na próxima conferência dos prazos.
+                  {% else %}
+                    Se ninguém contestar até lá, o pedido segue para a escolha entre portabilidade e resgate.
+                  {% endif %}
+                </p>
+                {% if cartao.pode_contestar %}
+                  <a class="botao secundario justo" href="{% url 'contestar_pedido' caso.codigo cartao.pedido.pk %}">Contestar este pedido</a>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {# RF10: a contestação e a decisão da analista. O motivo aparece só para a equipe e para quem contestou. #}
+            {# RF10: the contestation and the analyst's decision. The reason shows only to the staff and to whoever contested. #}
+            {% if cartao.contestacao %}
+              <div class="cartao-parte">
+                <p>
+                  <strong>Contestação</strong> registrada em
+                  <time class="num" datetime="{{ cartao.contestacao.registrada_em|date:'c' }}">{{ cartao.contestacao.registrada_em|date:"d/m/Y H:i" }}</time>{% if da_equipe %}
+                  por {{ cartao.contestacao.autor.get_full_name }} ({{ cartao.contestacao.autor.get_papel_display }}){% endif %}.
+                </p>
+                {% if cartao.ver_motivo %}
+                  <p>Motivo: {{ cartao.contestacao.motivo }}</p>
+                {% endif %}
+                {% if cartao.decisao %}
+                  <p>
+                    <strong>Decisão:</strong>
+                    {% if cartao.decisao.aceita %}
+                      <span class="selo selo-erro">Contestação aceita</span> O pedido foi encerrado.
+                    {% else %}
+                      <span class="selo selo-ok">Contestação rejeitada</span> O pedido seguiu para a escolha da saída.
+                    {% endif %}
+                  </p>
+                  <p>
+                    Justificativa{% if da_equipe %} de {{ cartao.decisao.analista.get_full_name }}{% endif %},
+                    em <time class="num" datetime="{{ cartao.decisao.registrada_em|date:'c' }}">{{ cartao.decisao.registrada_em|date:"d/m/Y H:i" }}</time>:
+                    {{ cartao.decisao.justificativa }}
+                  </p>
+                {% elif cartao.pode_decidir %}
+                  <form class="formulario" method="post" action="{% url 'contestacao_decidir' caso.codigo cartao.pedido.pk %}">
+                    {% csrf_token %}
+                    <div class="empilhados">
+                      <div>
+                        <label for="decisao-justificativa-{{ cartao.pedido.pk }}">Sua decisão: justificativa</label>
+                        <textarea id="decisao-justificativa-{{ cartao.pedido.pk }}" name="justificativa" rows="3" required
+                                  maxlength="{{ tamanho_maximo }}" autocomplete="off"
+                                  aria-describedby="ajuda-decisao-{{ cartao.pedido.pk }}"></textarea>
+                        <p class="ajuda" id="ajuda-decisao-{{ cartao.pedido.pk }}">
+                          A justificativa fica gravada com o seu nome e é mostrada a quem responde pelo pedido e a quem contestou.
+                        </p>
+                      </div>
+                      {# A decisão não pode ser desfeita: marcar e depois registrar evita o clique errado. #}
+                      {# The decision cannot be undone: picking and then recording avoids a wrong click. #}
+                      <fieldset class="escolha">
+                        <legend>Decisão sobre a contestação</legend>
+                        <label class="marcar">
+                          <input type="radio" name="decisao" value="rejeitar" required>
+                          <span>Rejeitar a contestação: o pedido segue para a escolha da saída</span>
+                        </label>
+                        <label class="marcar">
+                          <input type="radio" name="decisao" value="aceitar" required>
+                          <span>Aceitar a contestação: o pedido é encerrado</span>
+                        </label>
+                      </fieldset>
+                    </div>
+                    <div class="acoes">
+                      <button type="submit">Registrar a decisão</button>
+                    </div>
+                  </form>
+                {% else %}
+                  <p class="ajuda">Uma analista da equipe vai decidir a contestação. A decisão aparece aqui, com a justificativa.</p>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {# RF11: a saída executada, com a conta gravada na hora da execução. #}
+            {# RF11: the executed exit, with the calculation stored at execution time. #}
+            {% if cartao.saida %}
+              <div class="cartao-parte fundo-suave">
+                {% include "cartorio/_saida.html" with saida=cartao.saida recebe=cartao.recebe %}
+              </div>
+            {% endif %}
+
             <div class="cartao-parte">
               <details>
                 <summary><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Histórico do pedido</summary>
@@ -199,7 +349,9 @@
                           <td>{{ registro.nome_de }}</td>
                           <td>{{ registro.nome_para }}</td>
                           <td>{{ registro.nome_acao }}</td>
-                          <td>{% if da_equipe %}{{ registro.nome_autor }}{% else %}{{ registro.papel_autor }}{% endif %}</td>
+                          {# RF12: fora da equipe, a linha do cancelamento não diz quem cancelou, porque isso já contaria o motivo. #}
+                          {# RF12: outside the staff, the cancellation row does not say who cancelled, because that would already tell the reason. #}
+                          <td>{% if da_equipe %}{{ registro.nome_autor }}{% elif registro.acao == "cancelar_caso" %}Não informado{% else %}{{ registro.papel_autor }}{% endif %}</td>
                         </tr>
                       {% endfor %}
                     </tbody>
@@ -210,6 +362,58 @@
           </section>
         {% endfor %}
       </div>
+
+      {# RF10: o que a pessoa pode contestar, ou já contestou, nos pedidos dos outros beneficiários do caso. #}
+      {# RF10: what the person may contest, or already contested, in the requests of the case's other beneficiaries. #}
+      {% if outros %}
+        <h2>Pedidos de outros beneficiários</h2>
+        <p class="ajuda">
+          Você não vê os dados desses pedidos. Dentro do prazo, você pode contestar um pedido aprovado,
+          e uma analista da equipe decide.
+        </p>
+        <div class="pilha">
+          {% for outro in outros %}
+            <section class="cartao em-partes" aria-labelledby="outro-{{ outro.pedido.pk }}">
+              <div class="cartao-cabecalho">
+                <h3 id="outro-{{ outro.pedido.pk }}">{{ outro.pedido.beneficiario.nome }}</h3>
+                <span class="selo selo-{{ outro.pedido.tom }}">{{ outro.pedido.get_estado_display }}</span>
+              </div>
+              <div class="cartao-parte">
+              {% if outro.prazo %}
+                <p>
+                  O pedido foi aprovado pelas regras e pode ser contestado até
+                  <time class="num" datetime="{{ outro.prazo.limite|date:'Y-m-d' }}">{{ outro.prazo.limite|date:"d/m/Y" }}</time>.
+                  {{ outro.prazo.texto }}.
+                </p>
+              {% endif %}
+              {% if outro.pode_contestar %}
+                <a class="botao secundario justo" href="{% url 'contestar_pedido' caso.codigo outro.pedido.pk %}">Contestar este pedido</a>
+              {% endif %}
+              {% if outro.contestacao %}
+                <p>
+                  Você contestou este pedido em
+                  <time class="num" datetime="{{ outro.contestacao.registrada_em|date:'c' }}">{{ outro.contestacao.registrada_em|date:"d/m/Y H:i" }}</time>.
+                  Motivo: {{ outro.contestacao.motivo }}
+                </p>
+                {% if outro.decisao %}
+                  <p>
+                    <strong>Decisão:</strong>
+                    {% if outro.decisao.aceita %}
+                      <span class="selo selo-ok">Contestação aceita</span> O pedido foi encerrado.
+                    {% else %}
+                      <span class="selo">Contestação rejeitada</span> O pedido seguiu para a escolha da saída.
+                    {% endif %}
+                    Justificativa: {{ outro.decisao.justificativa }}
+                  </p>
+                {% else %}
+                  <p class="ajuda">Uma analista da equipe vai decidir a contestação. A decisão aparece aqui, com a justificativa.</p>
+                {% endif %}
+              {% endif %}
+              </div>
+            </section>
+          {% endfor %}
+        </div>
+      {% endif %}
     </div>
 
     {% if da_equipe %}
@@ -231,7 +435,12 @@
             </div>
             <div>
               <dt>Cadastro usado</dt>
-              <dd>Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado</dd>
+              <dd>
+                Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado{% if versao_atual and versao_atual.numero != caso.versao.numero %}.
+                O titular alterou o cadastro depois, em
+                <span class="num">{{ versao_atual.criada_em|date:"d/m/Y H:i" }}</span> (versão {{ versao_atual.numero }}).
+                O caso continua com a versão {{ caso.versao.numero }}{% endif %}
+              </dd>
             </div>
             <div>
               <dt>Instruções do titular</dt>
@@ -241,14 +450,79 @@
               <dt>Situação</dt>
               <dd>
                 {% if caso.cancelado_em %}
-                  Cancelado em {{ caso.cancelado_em|date:"d/m/Y H:i" }}: {{ caso.motivo_cancelamento }}
+                  Cancelado em <span class="num">{{ caso.cancelado_em|date:"d/m/Y H:i" }}</span>{% if caso.cancelado_por %}
+                  por {{ caso.cancelado_por.get_full_name }} ({{ caso.cancelado_por.get_papel_display }}){% endif %}
                 {% else %}
                   Em aberto
                 {% endif %}
               </dd>
             </div>
+            {% if caso.cancelado_em %}
+              <div>
+                <dt>Motivo do cancelamento</dt>
+                <dd>{{ caso.motivo_cancelamento }}</dd>
+              </div>
+            {% endif %}
+            {% if prova_de_vida %}
+              <div>
+                <dt>Prova de vida</dt>
+                <dd>
+                  Feita por {{ prova_de_vida.titular.get_full_name }} em
+                  <span class="num">{{ prova_de_vida.registrada_em|date:"d/m/Y H:i" }}</span>
+                  <span class="selo selo-andamento">Simulada</span>
+                </dd>
+              </div>
+            {% endif %}
           </dl>
         </section>
+
+        {# RF12: a analista cancela o caso, com motivo. O titular cancela pela página da prova de vida. #}
+        {# RF12: the analyst cancels the case, with a reason. The holder cancels through the proof-of-life page. #}
+        {% if pode_cancelar %}
+          <section class="cartao" aria-labelledby="cancelar-o-caso">
+            <h2 id="cancelar-o-caso">Cancelar o caso</h2>
+            <p>
+              Use quando a comunicação do falecimento não se sustenta. O cancelamento encerra os pedidos
+              em andamento e não pode ser desfeito.
+            </p>
+            <a class="botao secundario justo" href="{% url 'caso_cancelar' caso.codigo %}">Cancelar este caso</a>
+          </section>
+        {% endif %}
+
+        {# Relógio de teste: só em modo de demonstração. Adianta o "hoje" do caso para um prazo vencer sem esperar. #}
+        {# Test clock: demo mode only. It moves the case's "today" forward so a deadline expires without waiting. #}
+        {% if relogio.pode_adiantar or relogio.adiantados %}
+          <section class="cartao em-partes" aria-labelledby="relogio-de-teste">
+            <div class="cartao-cabecalho">
+              <h2 id="relogio-de-teste">Relógio de teste</h2>
+              <span class="selo selo-andamento">Simulado</span>
+            </div>
+            <div class="cartao-parte">
+            <p>
+              Para este caso, hoje é <strong class="num">{{ relogio.hoje|date:"d/m/Y" }}</strong>{% if relogio.adiantados %},
+              {{ relogio.adiantados }} dia{{ relogio.adiantados|pluralize }} à frente da data real{% endif %}.
+            </p>
+            {% if relogio.pode_adiantar %}
+              <form class="formulario" method="post" action="{% url 'relogio_adiantar' caso.codigo %}">
+                {% csrf_token %}
+                <div>
+                  <label for="dias-do-relogio">Dias a adiantar</label>
+                  <input type="text" id="dias-do-relogio" name="dias" class="campo-curto" inputmode="numeric"
+                         pattern="[0-9]{1,3}" maxlength="3" value="{{ relogio.sugestao }}" required autocomplete="off"
+                         aria-describedby="ajuda-relogio">
+                  <p class="ajuda" id="ajuda-relogio">
+                    De 1 a {{ relogio.maximo }} dias. Serve para ver um prazo vencer sem esperar. Um sistema real não tem este botão:
+                    os prazos são conferidos todo dia. O uso fica na trilha de auditoria, como simulação.
+                  </p>
+                </div>
+                <div class="acoes">
+                  <button type="submit" class="secundario">Adiantar o relógio</button>
+                </div>
+              </form>
+            {% endif %}
+            </div>
+          </section>
+        {% endif %}
       </aside>
     {% endif %}
   </div>
@@ -259,10 +533,29 @@
       {{ confirmacoes_positivas }} confirmaram e {{ confirmacoes_negativas }} não confirmaram.
       Cada pessoa responde uma única vez.
     </p>
-    {% if confirmacao_em_risco %}
+    {# RF13: o que a equipe faz quando as pessoas do caso não bastam para confirmar. #}
+    {# RF13: what the staff do when the case's people are not enough to confirm. #}
+    {% if sem_confirmacao %}
       <div class="erros" role="alert">
         <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
-        <div>As pessoas que ainda podem confirmar não são suficientes. O caso precisa da revisão do analista.</div>
+        <div>
+          <strong>As pessoas que ainda podem confirmar não são suficientes.</strong>
+          {% if sem_confirmacao|length == 1 %}O pedido de{% else %}Os pedidos de{% endif %}
+          {% for pedido in sem_confirmacao %}{{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}
+          não {% if sem_confirmacao|length == 1 %}tem{% else %}têm{% endif %} mais como reunir as confirmações que a regra exige.
+          As pessoas de confiança são as que o titular escolheu, e a equipe não indica outras no lugar.
+          {% if pode_cancelar %}
+            O caminho é cancelar o caso, com o motivo.
+            {% if ainda_seguem %}
+              O cancelamento encerra também
+              {% for pedido in ainda_seguem %}o pedido de {{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %},
+              que ainda pode seguir: para preservar, cancele depois que ele for executado.
+            {% endif %}
+            <a href="{% url 'caso_cancelar' caso.codigo %}">Cancelar o caso por falta de confirmação</a>
+          {% else %}
+            O caminho é o cancelamento do caso, que cabe à analista.
+          {% endif %}
+        </div>
       </div>
     {% endif %}
     <div class="rolagem">

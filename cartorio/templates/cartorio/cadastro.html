@@ -17,6 +17,10 @@
 {% endblock %}
 
 {% block conteudo %}
+  {% if em_meu_nome %}
+    {% include "cartorio/_caso_em_seu_nome.html" with sobre_o_cadastro=True %}
+  {% endif %}
+
   {% if posicao %}
     <h2>Minha posição</h2>
     <p class="texto">
@@ -28,7 +32,11 @@
 
   {% if vigente %}
     <h2>Versão vigente: {{ vigente.numero }}</h2>
-    {% include "cartorio/_versao.html" with versao=vigente %}
+    <p class="ajuda">
+      Revogar uma indicação cria uma versão nova sem aquela pessoa, com o motivo.
+      A versão atual continua guardada no histórico.
+    </p>
+    {% include "cartorio/_versao.html" with versao=vigente pode_revogar=True %}
   {% else %}
     <h2>Versão vigente</h2>
     <p class="vazio">Você ainda não indicou beneficiários.</p>
@@ -47,15 +55,30 @@
         </tr>
       </thead>
       <tbody>
-        {% for versao in historico %}
+        {% for linha in historico %}
+          {% with versao=linha.versao %}
           <tr>
             <td>
               <strong>Versão {{ versao.numero }}</strong>{% if versao.numero == vigente.numero %} (vigente){% endif %}
             </td>
             <td class="num"><time datetime="{{ versao.criada_em|date:'c' }}">{{ versao.criada_em|date:"d/m/Y H:i" }}</time></td>
-            <td>{{ versao.motivo|default:"Não informado" }}</td>
+            <td>
+              <div class="linhas-separadas">
+                <span>{{ versao.motivo|default:"Não informado" }}</span>
+                {% if linha.revogadas %}
+                  <span class="meta">Indicação revogada: {{ linha.revogadas|join:", " }}</span>
+                {% endif %}
+                {% if linha.sairam or linha.entraram %}
+                  <span class="meta">
+                    Pessoas de confiança:
+                    {% if linha.sairam %}saiu {{ linha.sairam|join:", " }}{% endif %}{% if linha.sairam and linha.entraram %}; {% endif %}{% if linha.entraram %}entrou {{ linha.entraram|join:", " }}{% endif %}
+                  </span>
+                {% endif %}
+              </div>
+            </td>
             <td><a href="{% url 'cadastro_versao' versao.numero %}">Ver versão {{ versao.numero }}</a></td>
           </tr>
+          {% endwith %}
         {% empty %}
           <tr><td class="sem-dados" colspan="4">Nenhuma versão registrada.</td></tr>
         {% endfor %}

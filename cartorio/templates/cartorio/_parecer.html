@@ -29,6 +29,11 @@
     <ul class="lista">
       <li>Prazo de contestação: {{ parecer.exigencias.prazo_contestacao_dias }} dias.</li>
       <li>Recebimento: {{ parecer.exigencias.recebimento }}.</li>
+      {# RF14: quem recebe, pelo nome, e a regra que exige isso. #}
+      {# RF14: who receives, by name, and the rule that requires it. #}
+      {% if parecer.exigencias.quem_recebe %}
+        <li>Quem recebe: {{ parecer.exigencias.quem_recebe.texto }}. <span class="selo selo-contorno">{{ parecer.exigencias.quem_recebe.regra }}</span></li>
+      {% endif %}
       <li>Saídas permitidas: {{ parecer.exigencias.saidas }}.</li>
     </ul>
   {% endif %}

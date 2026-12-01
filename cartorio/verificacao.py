@@ -83,7 +83,7 @@ def enviar_documento(pedido, tipo, autor):
     verification and only what the rule asks for. Submitting the same document
     again does not create another record.
     """
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
     _conferir_responsavel(travado, autor)
 
     if travado.estado != estados.EM_VERIFICACAO:
@@ -131,6 +131,6 @@ def concluir_envio(pedido, autor):
     # confirmação. Assim, conclusão e confirmação simultâneas entram em fila.
     # Locks the case before the request, in the same order used when a
     # confirmation is recorded. So a simultaneous finish and confirmation queue up.
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
+    Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
     concluido = executar(pedido, estados.CONCLUIR_DOCUMENTOS, autor)
     return avancar_se_confirmado(concluido)

@@ -10,6 +10,7 @@
         <th scope="col">Nascimento</th>
         <th scope="col">Percentual</th>
         <th scope="col">Observação</th>
+        {% if pode_revogar %}<th scope="col">Ação</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -28,6 +29,9 @@
               Sem perfil de acesso
             {% endif %}
           </td>
+          {% if pode_revogar %}
+            <td><a href="{% url 'cadastro_editar' %}?revogar={{ b.pk }}" aria-label="Revogar a indicação de {{ b.nome }}">Revogar a indicação</a></td>
+          {% endif %}
         </tr>
       {% endfor %}
     </tbody>
@@ -37,7 +41,14 @@
 <dl class="dados texto">
   <div>
     <dt>Pessoas de confiança</dt>
-    <dd>{% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    <dd>
+      {% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      {# RF13: só a versão vigente pode ter as pessoas trocadas. #}
+      {# RF13: only the current version can have its people replaced. #}
+      {% if pode_revogar %}
+        <a class="botao secundario pequeno justo" href="{% url 'cadastro_confianca' %}">Trocar pessoas de confiança</a>
+      {% endif %}
+    </dd>
   </div>
   {% if versao.instrucoes %}
     <div>

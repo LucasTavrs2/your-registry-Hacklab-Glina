@@ -36,6 +36,15 @@
   {% if versao.motivo %}
     <p class="texto"><strong>Motivo:</strong> {{ versao.motivo }}</p>
   {% endif %}
+  {% if revogadas %}
+    <p class="texto"><strong>Indicação revogada nesta versão:</strong> {{ revogadas|join:", " }}</p>
+  {% endif %}
+  {% if sairam or entraram %}
+    <p class="texto">
+      <strong>Pessoas de confiança trocadas nesta versão:</strong>
+      {% if sairam %}saiu {{ sairam|join:", " }}{% endif %}{% if sairam and entraram %}; {% endif %}{% if entraram %}entrou {{ entraram|join:", " }}{% endif %}
+    </p>
+  {% endif %}
 
   <h2>Beneficiários desta versão</h2>
   {% include "cartorio/_versao.html" with versao=versao %}

@@ -16,6 +16,9 @@ urlpatterns = [
     path("cadastro/", views.cadastro, name="cadastro"),
     path("cadastro/alterar/", views.cadastro_editar, name="cadastro_editar"),
     path("cadastro/versao/<int:numero>/", views.cadastro_versao, name="cadastro_versao"),
+    # RF13: troca das pessoas de confiança, sem refazer o cadastro.
+    # RF13: replacement of the trusted people, without redoing the registration.
+    path("cadastro/confianca/", views.cadastro_confianca, name="cadastro_confianca"),
     # RF2: comunicação do evento, casos e caixa de saída simulada.
     # RF2: event report, cases and simulated outbox.
     path("comunicar/", views.comunicar_evento, name="comunicar_evento"),
@@ -39,4 +42,24 @@ urlpatterns = [
     # Revisão do analista, quando a regra do país exige.
     # Analyst review, when the country's rule requires it.
     path("caso/<str:codigo>/pedido/<int:pedido_id>/revisao/", views.revisao_registrar, name="revisao_registrar"),
+    # RF10: contestação dentro do prazo, decisão do analista e relógio de teste do caso.
+    # RF10: contestation within the deadline, the analyst's decision and the case's test clock.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/contestar/", views.contestar_pedido, name="contestar_pedido"),
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/contestacao/", views.contestacao_decidir,
+         name="contestacao_decidir"),
+    path("caso/<str:codigo>/relogio/", views.relogio_adiantar, name="relogio_adiantar"),
+    # RF11: escolha entre portabilidade e resgate, com a conta.
+    # RF11: choice between portability and redemption, with the calculation.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/saida/", views.saida_escolher, name="saida_escolher"),
+    # RF14: cadastro do representante do pedido, pelo assessor.
+    # RF14: registration of the request's representative, by the advisor.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/representante/", views.representante_cadastrar,
+         name="representante_cadastrar"),
+    # RF12: prova de vida do titular e cancelamento do caso.
+    # RF12: the holder's proof of life and the cancellation of the case.
+    path("caso/<str:codigo>/prova-de-vida/", views.prova_de_vida, name="prova_de_vida"),
+    path("caso/<str:codigo>/cancelar/", views.caso_cancelar, name="caso_cancelar"),
+    # Reinício dos dados fictícios, só em modo de demonstração.
+    # Reset of the fictional data, only in demo mode.
+    path("reiniciar/", views.reiniciar_demonstracao, name="reiniciar_demonstracao"),
 ]

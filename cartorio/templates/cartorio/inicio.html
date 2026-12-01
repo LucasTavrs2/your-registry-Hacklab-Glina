@@ -32,6 +32,15 @@
       </div>
     </div>
   {% endif %}
+  {% if reiniciada %}
+    <div class="aviso" role="status">
+      <svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>
+      <div>
+        <strong>Demonstração reiniciada.</strong>
+        Os casos foram apagados e as duas famílias voltaram ao cadastro inicial. O roteiro pode ser seguido desde o começo.
+      </div>
+    </div>
+  {% endif %}
   {% if user.is_authenticated %}
     <div class="aviso" role="status">
       <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
@@ -88,13 +97,32 @@
             <li><span>Entre como <strong>Beneficiário</strong> (Marina), abra o aviso, envie os documentos e conclua.</span></li>
             <li><span>Entre como <strong>Pessoa de confiança</strong> (Otávio e depois Lívia) e confirme o falecimento.</span></li>
             <li><span>Volte como Marina: o pedido aparece com o parecer das regras e o prazo de contestação.</span></li>
+            <li><span>Entre como <strong>Representante</strong> (Bruno) e conteste o pedido da Marina, ou volte como Renato e adiante o relógio de teste para o prazo vencer.</span></li>
+            <li><span>Se houve contestação, entre como <strong>Analista</strong> (Júlia) e decida, com justificativa.</span></li>
+            <li><span>Com o pedido liberado, volte como Marina, veja as contas e escolha entre portabilidade e resgate.</span></li>
           </ol>
+        </section>
+        {# RF12: caminho alternativo do roteiro, quando a comunicação do falecimento estava errada. #}
+        {# RF12: alternative path of the script, when the death report was wrong. #}
+        <section class="cartao">
+          <h2>E se a comunicação estiver errada?</h2>
+          <p>
+            Depois do primeiro passo, entre como <strong>Titular</strong> (Helena): o painel mostra o caso aberto em nome dela.
+            A prova de vida, simulada, cancela o caso. A <strong>Analista</strong> (Júlia) também cancela, com motivo, na página do caso.
+          </p>
         </section>
         <section class="cartao">
           <h2>Recebeu uma mensagem com um código?</h2>
           <p>Veja o que ela significa antes de entrar.</p>
           <a class="botao secundario justo" href="{% url 'recebi_aviso' %}">Recebi um aviso</a>
         </section>
+        {% if modo_demonstracao %}
+          <section class="cartao">
+            <h2>O roteiro não começa do zero?</h2>
+            <p>Outro visitante pode ter deixado um caso aberto. Reinicie os dados fictícios para seguir desde o primeiro passo.</p>
+            <a class="botao secundario justo" href="{% url 'reiniciar_demonstracao' %}">Reiniciar a demonstração</a>
+          </section>
+        {% endif %}
       </aside>
     </div>
   {% else %}

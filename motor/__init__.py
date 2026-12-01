@@ -10,5 +10,6 @@ It receives a case (the contract JSON) and returns an opinion.
 """
 from motor.avaliacao import avaliar
 from motor.regras import carregar_regras
+from motor.saida import calcular_saidas
 
-__all__ = ["avaliar", "carregar_regras"]
+__all__ = ["avaliar", "calcular_saidas", "carregar_regras"]

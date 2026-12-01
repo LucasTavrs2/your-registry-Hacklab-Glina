@@ -33,6 +33,32 @@
       </div>
     {% endif %}
 
+    {# RF12: o titular com caso aberto em seu nome vê primeiro o caminho da prova de vida. #}
+    {# RF12: a holder with a case open in their name sees the way to the proof of life first. #}
+    {% if em_meu_nome %}
+      <h2>Um caso foi aberto em seu nome</h2>
+      <ul class="opcoes">
+        <li>
+          <div class="opcao sem-rotulo">
+            <div>
+              <h3 class="nome">Comunicação do seu falecimento</h3>
+              <span class="meta">Caso <span class="num" translate="no">{{ em_meu_nome.caso.codigo }}</span>,
+                aberto em <time class="num" datetime="{{ em_meu_nome.caso.comunicado_em|date:'c' }}">{{ em_meu_nome.caso.comunicado_em|date:"d/m/Y" }}</time></span>
+              {% if em_meu_nome.em_andamento %}
+                <p>
+                  Se você está lendo isto, a comunicação está errada.
+                  Faça a prova de vida para cancelar o caso e encerrar os pedidos em andamento.
+                </p>
+              {% else %}
+                <p>Os pedidos deste caso já foram concluídos. Veja o que aconteceu e procure a equipe da estrutura.</p>
+              {% endif %}
+            </div>
+            <a class="botao" href="{% url 'prova_de_vida' em_meu_nome.caso.codigo %}">{% if em_meu_nome.em_andamento %}Fazer a prova de vida{% else %}Ver o caso{% endif %}</a>
+          </div>
+        </li>
+      </ul>
+    {% endif %}
+
     {% if aguardando_resposta %}
       <h2>Aguardando a sua resposta</h2>
       <ul class="opcoes">
@@ -65,6 +91,63 @@
                 <p>A regra do país exige a revisão de um analista antes do parecer final.</p>
               </div>
               <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if aguardando_decisao %}
+      <h2>Contestações aguardando a sua decisão</h2>
+      <ul class="opcoes">
+        {% for pedido in aguardando_decisao %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ pedido.beneficiario.nome }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ pedido.caso.codigo }}</span></span>
+                <p>O pedido foi contestado dentro do prazo. Falta você aceitar ou rejeitar a contestação, com justificativa.</p>
+              </div>
+              <a class="botao" href="{% url 'caso' pedido.caso.codigo %}">Abrir o caso</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if aguardando_representante %}
+      <h2>Pedidos aguardando representante</h2>
+      <ul class="opcoes">
+        {% for pedido in aguardando_representante %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ pedido.beneficiario.nome }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ pedido.caso.codigo }}</span></span>
+                <p>O parecer pede um representante para receber em nome do beneficiário. Falta você fazer o cadastro.</p>
+              </div>
+              <a class="botao" href="{% url 'representante_cadastrar' pedido.caso.codigo pedido.pk %}">Cadastrar o representante</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if sem_confirmacao %}
+      <h2>Casos sem confirmação possível</h2>
+      <ul class="opcoes">
+        {% for caso in sem_confirmacao %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ caso.titular.get_full_name }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ caso.codigo }}</span></span>
+                <p>
+                  As pessoas de confiança que ainda podem responder não bastam para confirmar o falecimento.
+                  Falta você decidir o cancelamento do caso, com motivo.
+                </p>
+              </div>
+              <a class="botao" href="{% url 'caso' caso.codigo %}">Abrir o caso</a>
             </div>
           </li>
         {% endfor %}

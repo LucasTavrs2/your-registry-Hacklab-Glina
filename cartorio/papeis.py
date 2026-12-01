@@ -66,6 +66,16 @@ OUTRAS_ACOES = {
     trilha.ENVIAR_DOCUMENTO: (BENEFICIARIO, REPRESENTANTE),
     trilha.RESPONDER_CONFIRMACAO: (PESSOA_CONFIANCA,),
     trilha.EMITIR_PARECER: (SISTEMA,),
+    trilha.LIQUIDAR_SAIDA: (SISTEMA,),
+    # Só o titular prova que está vivo, e só no caso aberto em nome dele.
+    # Only the holder proves they are alive, and only in the case opened in their name.
+    trilha.PROVA_DE_VIDA: (TITULAR,),
+    # Quem recebe não se indica sozinho: o assessor cadastra o representante, e o motor avalia de novo.
+    # Whoever receives does not name themselves: the advisor registers the representative, and the engine evaluates again.
+    trilha.CADASTRAR_REPRESENTANTE: (ASSESSOR,),
+    # Só existe em modo de demonstração. O auditor só lê, então não adianta o relógio.
+    # It only exists in demo mode. The auditor only reads, so they do not move the clock.
+    trilha.ADIANTAR_RELOGIO: (ASSESSOR, ANALISTA),
     VER_CASOS: EQUIPE,
     VER_CAIXA_DE_SAIDA: EQUIPE,
     VER_TRILHA: (AUDITOR,),

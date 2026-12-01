@@ -1,0 +1,49 @@
+{
+  "descricao": "Costa Nova exige tres confirmacoes: com duas, o motor devolve o pedido citando a regra nova.",
+  "caso": {
+    "caso_id": "CASO-F2",
+    "pais_estrutura": "ALV",
+    "data_referencia": "2026-11-28",
+    "posicao": {
+      "cotas": 2000,
+      "valor_cota": 10.0,
+      "data_aporte": "2024-05-28"
+    },
+    "beneficiario": {
+      "id": "BEN-SOFIA",
+      "pais": "CNV",
+      "percentual": 20,
+      "idade": 25,
+      "representante_id": null
+    },
+    "documentos": [
+      "atestado_obito",
+      "documento_identidade",
+      "prova_facial"
+    ],
+    "confirmacoes": [
+      "GUARDIAO-IVO",
+      "GUARDIAO-NADIA"
+    ],
+    "revisao_analista": "pendente"
+  },
+  "parecer_esperado": {
+    "decisao": "pede_documentos",
+    "regras_aplicadas": [
+      {
+        "pais": "ALV",
+        "versao": "1.0"
+      },
+      {
+        "pais": "CNV",
+        "versao": "1.0"
+      }
+    ],
+    "pendencias": [
+      {
+        "tipo": "confirmacoes",
+        "regra": "CNV v1.0 item 2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{# Trecho reutilizado: a conta do resgate, linha a linha, com a regra citada. #}
+{# Reused snippet: the redemption calculation, line by line, with the rule cited. #}
+<div class="rolagem">
+  <table class="empilha" role="table">
+    <caption class="so-leitor">Conta do resgate, linha a linha</caption>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Linha</th>
+        <th scope="col" role="columnheader">Como se chega ao número</th>
+        <th scope="col" role="columnheader">Valor</th>
+      </tr>
+    </thead>
+    {# Os papéis ARIA mantêm a tabela legível para leitores de tela quando ela vira blocos no celular. #}
+    {# The ARIA roles keep the table readable for screen readers when it turns into blocks on phones. #}
+    <tbody role="rowgroup">
+      {% for linha in resgate.linhas %}
+        <tr role="row">
+          <th scope="row" role="rowheader">{{ linha.texto }}</th>
+          <td role="cell">{{ linha.conta }}{% if linha.regra %} <span class="selo selo-contorno">{{ linha.regra }}</span>{% endif %}</td>
+          <td role="cell" class="num" data-rotulo="Valor">{% if linha.total %}<strong>{{ linha.valor }}</strong>{% else %}{{ linha.valor }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

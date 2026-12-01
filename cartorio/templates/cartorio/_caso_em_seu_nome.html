@@ -1,0 +1,20 @@
+{# RF12: alerta para o titular que tem um caso aberto em seu nome. Aparece no painel e no cadastro. #}
+{# RF12: alert for a holder who has a case open in their name. It shows on the dashboard and on the registration. #}
+<div class="aviso" role="status">
+  <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+  <div>
+    <strong>Há um caso aberto em seu nome.</strong>
+    Em <time class="num" datetime="{{ em_meu_nome.caso.comunicado_em|date:'c' }}">{{ em_meu_nome.caso.comunicado_em|date:"d/m/Y" }}</time>
+    recebemos a comunicação de que você faleceu.
+    {% if em_meu_nome.em_andamento %}
+      Se você está lendo isto, a comunicação está errada: faça a prova de vida para cancelar o caso.
+    {% else %}
+      Os pedidos deste caso já foram concluídos. Procure a equipe da estrutura.
+    {% endif %}
+    {% if sobre_o_cadastro %}
+      Alterar o cadastro não muda esse caso: ele continua com a versão {{ em_meu_nome.caso.versao.numero }},
+      a vigente quando o evento foi comunicado.
+    {% endif %}
+    <a href="{% url 'prova_de_vida' em_meu_nome.caso.codigo %}">{% if em_meu_nome.em_andamento %}Fazer a prova de vida{% else %}Ver o caso{% endif %}</a>
+  </div>
+</div>

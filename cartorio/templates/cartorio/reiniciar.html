@@ -1,0 +1,50 @@
+{% extends "cartorio/base.html" %}
+
+{# Reinício da demonstração: confirma antes de apagar os dados fictícios. Só existe em modo de demonstração. #}
+{# Demo reset: confirms before erasing the fictional data. It only exists in demo mode. #}
+
+{% block titulo %}Reiniciar a demonstração - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <h1>Reiniciar a demonstração</h1>
+  <p class="lead">
+    Este link é usado por várias pessoas ao mesmo tempo, com os mesmos dados fictícios.
+    Reinicie quando um caso já aberto impedir você de seguir o roteiro desde o começo.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="formulario">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    <div class="cartao">
+      <h2>O que acontece</h2>
+      <ul class="lista">
+        <li>Todos os casos são apagados, com os pedidos, documentos, confirmações, pareceres, contestações e mensagens.</li>
+        <li>Os cadastros das duas famílias voltam ao que eram no primeiro acesso.</li>
+        <li>A trilha de auditoria recomeça. O primeiro registro da trilha nova diz que a demonstração foi reiniciada.</li>
+        <li>Quem estiver usando o link neste momento perde o que fez.</li>
+      </ul>
+      <p class="ajuda">
+        Um sistema real não tem esta tela: lá a trilha de auditoria não pode ser apagada.
+      </p>
+
+      <form method="post">
+        {% csrf_token %}
+        <label class="marcar">
+          <input type="checkbox" name="ciente" value="sim" required>
+          <span>Entendo que os dados fictícios atuais serão apagados para todos os visitantes.</span>
+        </label>
+        <div class="acoes">
+          <button type="submit">Reiniciar a demonstração</button>
+          <a class="botao discreto" href="{% url 'inicio' %}">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

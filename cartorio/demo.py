@@ -22,8 +22,8 @@ GRUPOS = [GRUPO_DUARTE, GRUPO_MENDES, GRUPO_ESTRUTURA]
 PAPEIS_DEMO = [
     ("titular", "Dono das cotas. Indica os beneficiários, os percentuais e as pessoas de confiança."),
     ("beneficiario", "Recebe o aviso, prova quem é, envia os documentos e acompanha o próprio pedido."),
-    ("representante", "Age em nome de um beneficiário menor de idade."),
-    ("pessoa_confianca", "Confirma ou não o falecimento. O titular indica três, e duas precisam confirmar."),
+    ("representante", "Age em nome de um beneficiário menor de idade, ou recebe por quem mora em país de recebimento indireto."),
+    ("pessoa_confianca", "Confirma ou não o falecimento. O titular indica três, e pelo menos duas precisam confirmar."),
     ("assessor", "Comunica o falecimento e acompanha todos os casos."),
     ("analista", "Revisa os pedidos quando a regra do país exige."),
     ("auditor", "Consulta os casos e o histórico, sem alterar nada."),
@@ -61,6 +61,10 @@ PERFIS_DEMO = [
      "grupo": GRUPO_MENDES, "descricao": "Pessoa de confiança indicada pelo Álvaro."},
     {"username": "raul", "first_name": "Raul", "last_name": "Mendes", "papel": "pessoa_confianca",
      "grupo": GRUPO_MENDES, "descricao": "Pessoa de confiança indicada pelo Álvaro."},
+    # Brisa exige recebimento indireto: o assessor cadastra a Estela no pedido da Clara (RF14).
+    # Brisa requires indirect receipt: the advisor registers Estela on Clara's request (RF14).
+    {"username": "estela", "first_name": "Estela", "last_name": "Rocha", "papel": "representante",
+     "grupo": GRUPO_MENDES, "descricao": "Representante local em Brisa. Pode receber em nome da Clara."},
 
     # Equipe da estrutura de investimento.
     # Staff of the investment structure.

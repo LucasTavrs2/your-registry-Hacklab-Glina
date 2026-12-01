@@ -7,9 +7,9 @@ cartorio/papeis.py), e a transição fica
 gravada no histórico do pedido e na trilha de auditoria (ver
 cartorio/auditoria.py).
 
-As condições que dependem de dados de outras tarefas (as duas confirmações, o
-prazo de contestação, as saídas permitidas pelo parecer) entram junto com
-essas tarefas, chamando as funções daqui.
+As condições de cada transição também ficam aqui: as confirmações exigidas, o
+parecer do motor de regras, o prazo de contestação (RF10), as saídas que o
+parecer permite (RF11) e a prova de vida do titular que cancela o caso (RF12).
 
 Progress of cases and requests (RF7).
 
@@ -20,9 +20,9 @@ link (see cartorio/papeis.py), and the transition is written to the request
 history and to the
 audit trail (see cartorio/auditoria.py).
 
-Conditions that depend on data from other tasks (the two confirmations, the
-contestation deadline, the exits allowed by the opinion) arrive with those
-tasks, calling the functions in this file.
+The conditions of each transition live here too: the required confirmations,
+the rules engine's opinion, the contestation deadline (RF10), the exits the
+opinion allows (RF11) and the proof of life of a holder cancelling the case (RF12).
 """
 import unicodedata
 
@@ -31,12 +31,32 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from cartorio import estados, papeis
+from cartorio import estados, papeis, prazos, relogio
 from cartorio.auditoria import registrar_transicao
 from cartorio.cadastro import versao_vigente
 from cartorio.exigencias import minimo_de_confirmacoes
-from cartorio.mensagens import registrar_avisos, registrar_pedidos_de_confirmacao
-from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RegistroTransicao, Usuario
+from cartorio.mensagens import (
+    registrar_avisos,
+    registrar_avisos_de_cancelamento,
+    registrar_pedidos_de_confirmacao,
+)
+from cartorio.models import (
+    Caso,
+    Confirmacao,
+    Contestacao,
+    DecisaoContestacao,
+    Parecer,
+    Pedido,
+    ProvaDeVida,
+    RegistroTransicao,
+    RepresentanteDoPedido,
+    Saida,
+    Usuario,
+)
+
+# Tamanho máximo do motivo de um cancelamento.
+# Maximum length of a cancellation reason.
+TAMANHO_MAXIMO_DO_MOTIVO = 2000
 
 # Decisão que o motor precisa ter dado para cada transição do sistema.
 # Decision the engine must have given for each system transition.
@@ -44,6 +64,13 @@ DECISAO_EXIGIDA = {
     estados.PARECER_PEDE_DOCUMENTOS: "pede_documentos",
     estados.PARECER_APROVA: "aprova",
     estados.PARECER_NEGA: "nega",
+}
+
+# O que o analista precisa ter registrado para cada decisão sobre a contestação: aceita ou não.
+# What the analyst must have recorded for each decision on the contestation: accepted or not.
+DECISAO_DA_CONTESTACAO = {
+    estados.ACEITAR_CONTESTACAO: True,
+    estados.REJEITAR_CONTESTACAO: False,
 }
 
 
@@ -99,7 +126,27 @@ def vinculos(pedido, autor):
     Links between a person and a request (see _vinculos).
     """
     caso = pedido.caso
-    return _vinculos(caso.titular, caso.versao, autor, pedido.beneficiario_id)
+    achados = _vinculos(caso.titular, caso.versao, autor, pedido.beneficiario_id)
+    # RF14: o representante cadastrado no pedido age no lugar do beneficiário, como o do cadastro.
+    # Nos outros pedidos do mesmo caso, ele conta como "outro beneficiário".
+    # RF14: the representative registered on the request acts in place of the beneficiary, like the
+    # one in the registration. On the other requests of the same case, they count as "other beneficiary".
+    for pedido_id in _pedidos_que_representa(caso, autor):
+        achados.add(estados.BENEFICIARIO)
+        achados.add(estados.RESPONSAVEL if pedido_id == pedido.pk else estados.OUTRO_BENEFICIARIO)
+    return achados
+
+
+def _pedidos_que_representa(caso, autor):
+    """Pedidos do caso em que a pessoa foi cadastrada como representante (ver cartorio/representantes.py).
+
+    Requests of the case on which the person was registered as representative (see cartorio/representantes.py).
+    """
+    if autor is None or autor.papel != Usuario.Papel.REPRESENTANTE:
+        return []
+    return list(
+        RepresentanteDoPedido.objects.filter(pedido__caso_id=caso.pk, representante_id=autor.pk)
+        .values_list("pedido_id", flat=True))
 
 
 def vinculos_no_caso(caso, autor):
@@ -107,7 +154,10 @@ def vinculos_no_caso(caso, autor):
 
     Links between a person and a case, without looking at a specific request (see _vinculos).
     """
-    return _vinculos(caso.titular, caso.versao, autor)
+    achados = _vinculos(caso.titular, caso.versao, autor)
+    if _pedidos_que_representa(caso, autor):
+        achados.add(estados.BENEFICIARIO)
+    return achados
 
 
 def _conferir_autor(linha, vinculos_do_autor, autor):
@@ -161,6 +211,12 @@ def _conferir_separacao(pedido, acao, autor):
         return
     if acao == estados.CONFIRMAR_EVENTO:
         conferir_quem_confirma(pedido.caso, autor)
+    # Um representante de dois beneficiários do mesmo caso é "outro beneficiário"
+    # e também responde por este pedido: não pode contestá-lo.
+    # A representative of two beneficiaries in the same case is "another
+    # beneficiary" and also answers for this request: they cannot contest it.
+    if acao == estados.CONTESTAR and estados.RESPONSAVEL in vinculos(pedido, autor):
+        raise PermissionDenied("Ninguém contesta o próprio pedido.")
     if acao == estados.ESCOLHER_SAIDA and Confirmacao.objects.filter(
             caso_id=pedido.caso_id, pessoa=autor).exists():
         raise PermissionDenied("Quem respondeu sobre o falecimento não executa a saída do pedido.")
@@ -205,7 +261,7 @@ def abrir_caso(titular, comunicado_por, relato=""):
     """
     # Trava a linha do titular: o cadastro não muda e ninguém abre outro caso no meio.
     # Locks the holder's row: the registration does not change and nobody opens another case meanwhile.
-    Usuario.objects.select_for_update().get(pk=titular.pk)
+    Usuario.objects.select_for_update(no_key=True).get(pk=titular.pk)
 
     versao = versao_vigente(titular)
     if titular.papel != Usuario.Papel.TITULAR or versao is None:
@@ -334,6 +390,152 @@ def _exigir_pendencia_de_analista(pedido):
         raise CondicaoNaoAtendida("Este pedido não tem revisão de analista pendente.")
 
 
+def data_limite_da_contestacao(pedido):
+    """Último dia para contestar um pedido aprovado hoje, pela regra efetiva do parecer.
+
+    O prazo em dias vem do parecer que aprovou o pedido, e o dia de hoje vem
+    do relógio do caso. Sem parecer com esse dado, devolve None.
+
+    Last day to contest a request approved today, by the opinion's effective rule.
+
+    The number of days comes from the opinion that approved the request, and
+    today's date comes from the case's clock. With no opinion carrying that
+    data, it returns None.
+    """
+    parecer = _ultimo_parecer(pedido)
+    exigencias = parecer.resultado.get("exigencias") if parecer else None
+    if not exigencias or "prazo_contestacao_dias" not in exigencias:
+        return None
+    return prazos.data_limite(relogio.hoje(pedido.caso), exigencias["prazo_contestacao_dias"])
+
+
+def _exigir_prazo_aberto(pedido):
+    """Condição da transição 9: a contestação chega dentro do prazo.
+
+    Condition of transition 9: the contestation arrives within the deadline.
+    """
+    limite = pedido.contestacao_ate
+    if limite is None:
+        raise CondicaoNaoAtendida("Este pedido não tem prazo de contestação registrado.")
+    if prazos.vencido(relogio.hoje(pedido.caso), limite):
+        raise CondicaoNaoAtendida(f"O prazo de contestação terminou em {limite:%d/%m/%Y}.")
+
+
+def _exigir_prazo_vencido(pedido):
+    """Condição da transição 10: o prazo de contestação já passou.
+
+    Nem o próprio sistema libera o pedido antes da data-limite.
+
+    Condition of transition 10: the contestation deadline has passed.
+
+    Not even the system itself releases the request before the deadline.
+    """
+    limite = pedido.contestacao_ate
+    if limite is None:
+        raise CondicaoNaoAtendida("Este pedido não tem prazo de contestação registrado.")
+    if not prazos.vencido(relogio.hoje(pedido.caso), limite):
+        raise CondicaoNaoAtendida(f"O prazo de contestação vai até {limite:%d/%m/%Y}.")
+
+
+def _exigir_contestacao_registrada(pedido):
+    """Condição da transição 9: a contestação, com o motivo, já está gravada.
+
+    Quem grava é cartorio/contestacao.py. Uma chamada direta, sem motivo, é recusada.
+
+    Condition of transition 9: the contestation, with its reason, is already stored.
+
+    cartorio/contestacao.py stores it. A direct call, with no reason, is refused.
+    """
+    if not Contestacao.objects.filter(pedido_id=pedido.pk).exists():
+        raise CondicaoNaoAtendida("A contestação precisa ser registrada com o motivo.")
+
+
+def _exigir_decisao_registrada(pedido, aceita):
+    """Condição das transições 11 e 12: a decisão do analista, com a justificativa, já está gravada.
+
+    Condition of transitions 11 and 12: the analyst's decision, with its justification, is already stored.
+    """
+    if not DecisaoContestacao.objects.filter(contestacao__pedido_id=pedido.pk, aceita=aceita).exists():
+        raise CondicaoNaoAtendida("A decisão sobre a contestação precisa ser registrada com a justificativa.")
+
+
+def saidas_do_parecer(pedido):
+    """Saídas que o parecer que aprovou o pedido permite, como ["portabilidade", "resgate"].
+
+    Lista vazia se o parecer mais recente não aprova o pedido. Beneficiário
+    menor de idade, por exemplo, só tem a portabilidade.
+
+    Exits allowed by the opinion that approved the request, such as ["portabilidade", "resgate"].
+
+    Empty list when the latest opinion does not approve the request. An
+    underage beneficiary, for example, only has portability.
+    """
+    parecer = _ultimo_parecer(pedido)
+    if parecer is None or parecer.decisao != "aprova":
+        return []
+    return list((parecer.resultado.get("exigencias") or {}).get("saidas_permitidas", []))
+
+
+def _exigir_saida_registrada(pedido):
+    """Condição da transição 13: a saída está gravada, com a conta, e o parecer a permite.
+
+    Quem grava é cartorio/saidas.py. Nem uma chamada direta executa uma saída
+    que o parecer não permite, ou sem a conta registrada.
+
+    Condition of transition 13: the exit is stored, with its calculation, and the opinion allows it.
+
+    cartorio/saidas.py stores it. Not even a direct call executes an exit the
+    opinion does not allow, or one with no recorded calculation.
+    """
+    saida = Saida.objects.filter(pedido_id=pedido.pk).first()
+    if saida is None:
+        raise CondicaoNaoAtendida("A saída precisa ser escolhida e registrada com a conta.")
+    if saida.tipo not in saidas_do_parecer(pedido):
+        raise CondicaoNaoAtendida("O parecer deste pedido não permite esta saída.")
+
+
+def _conferir(pedido, acao, autor):
+    """Confere tudo o que a ação exige e devolve a linha da tabela. Não grava nada.
+
+    A ordem é sempre a mesma: a tabela de estados, o papel e o vínculo de
+    quem age, a separação de funções e, por fim, as condições da transição.
+
+    Checks everything the action requires and returns the table row. It writes nothing.
+
+    The order is always the same: the state table, the role and link of
+    whoever acts, the separation of duties and, last, the transition's conditions.
+    """
+    linha = estados.transicao(pedido.estado, acao)
+    _conferir_autor(linha, vinculos(pedido, autor), autor)
+    _conferir_separacao(pedido, acao, autor)
+    if acao == estados.CONFIRMAR_EVENTO:
+        _exigir_confirmacoes(pedido)
+    if acao in DECISAO_EXIGIDA:
+        _exigir_parecer(pedido, DECISAO_EXIGIDA[acao])
+    if acao == estados.REGISTRAR_REVISAO:
+        _exigir_pendencia_de_analista(pedido)
+    if acao == estados.CONTESTAR:
+        _exigir_prazo_aberto(pedido)
+    if acao == estados.PRAZO_VENCE:
+        _exigir_prazo_vencido(pedido)
+    return linha
+
+
+def conferir(pedido, acao, autor=None):
+    """Diz se a ação pode ser feita agora, sem gravar nada. Levanta a mesma recusa de executar().
+
+    Serve para a tela saber se mostra um botão e para conferir antes de gravar
+    o motivo de uma contestação.
+
+    Tells whether the action can be performed now, writing nothing. It raises
+    the same refusal as executar().
+
+    It lets the screen decide whether to show a button and lets a
+    contestation be checked before its reason is stored.
+    """
+    return _conferir(pedido, acao, autor)
+
+
 def _aplicar(pedido, acao, autor, detalhe):
     """Aplica uma linha da tabela a um pedido e grava o histórico.
 
@@ -343,21 +545,28 @@ def _aplicar(pedido, acao, autor, detalhe):
     # e a segunda já enxerga o estado deixado pela primeira.
     # Reads the request again, locked: two simultaneous actions queue up, and
     # the second one already sees the state left by the first.
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    # no_key=True: a trava não segura a gravação da trilha, que só confere se o pedido existe (ver cartorio/auditoria.py).
+    # no_key=True: the lock does not hold back the trail write, which only checks that the request exists (see cartorio/auditoria.py).
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
 
-    linha = estados.transicao(travado.estado, acao)
-    _conferir_autor(linha, vinculos(travado, autor), autor)
-    _conferir_separacao(travado, acao, autor)
-    if acao == estados.CONFIRMAR_EVENTO:
-        _exigir_confirmacoes(travado)
-    if acao in DECISAO_EXIGIDA:
-        _exigir_parecer(travado, DECISAO_EXIGIDA[acao])
-    if acao == estados.REGISTRAR_REVISAO:
-        _exigir_pendencia_de_analista(travado)
+    linha = _conferir(travado, acao, autor)
+    if acao == estados.CONTESTAR:
+        _exigir_contestacao_registrada(travado)
+    if acao in DECISAO_DA_CONTESTACAO:
+        _exigir_decisao_registrada(travado, DECISAO_DA_CONTESTACAO[acao])
+    if acao == estados.ESCOLHER_SAIDA:
+        _exigir_saida_registrada(travado)
+
+    campos = ["estado", "atualizado_em"]
+    # Ao aprovar, o sistema grava até que dia o pedido pode ser contestado.
+    # On approval, the system stores the last day on which the request can be contested.
+    if acao == estados.PARECER_APROVA:
+        travado.contestacao_ate = data_limite_da_contestacao(travado)
+        campos.append("contestacao_ate")
 
     _registrar(travado, linha, autor, detalhe)
     travado.estado = linha.para
-    travado.save(update_fields=["estado", "atualizado_em"])
+    travado.save(update_fields=campos)
     return travado
 
 
@@ -384,19 +593,38 @@ def executar(pedido, acao, autor=None, detalhe=""):
     return _aplicar(pedido, acao, autor, detalhe)
 
 
+def _exigir_prova_de_vida(caso):
+    """Condição da transição 14 quando quem cancela é o titular: a prova de vida está gravada.
+
+    Quem grava é cartorio/cancelamento.py. Nem uma chamada direta cancela o
+    caso em nome do titular sem a prova registrada.
+
+    Condition of transition 14 when the holder is the one cancelling: the proof of life is stored.
+
+    cartorio/cancelamento.py stores it. Not even a direct call cancels the
+    case on the holder's behalf without the recorded proof.
+    """
+    if not ProvaDeVida.objects.filter(caso_id=caso.pk, titular_id=caso.titular_id).exists():
+        raise CondicaoNaoAtendida("O titular só cancela o caso depois de fazer a prova de vida.")
+
+
 @transaction.atomic
 def cancelar_caso(caso, autor, motivo):
     """Transição 14: cancela o caso e encerra todos os pedidos em andamento.
 
-    Quem cancela é o titular do caso ou o analista. Pedido já executado ou
-    encerrado não é alterado.
+    Quem cancela é o titular do caso, depois da prova de vida, ou o analista.
+    Os dois informam o motivo. Pedido já executado ou encerrado não é
+    alterado. Na mesma operação, grava na caixa de saída o aviso de
+    cancelamento de cada pedido encerrado, sem o motivo.
 
     Transition 14: cancels the case and closes every ongoing request.
 
-    The case is cancelled by its holder or by the analyst. A request that was
-    already executed or closed is left untouched.
+    The case is cancelled by its holder, after the proof of life, or by the
+    analyst. Both give the reason. A request that was already executed or
+    closed is left untouched. In the same operation, it stores in the outbox
+    the cancellation notice of each closed request, without the reason.
     """
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
 
     linha = estados.transicao(estados.EVENTO_COMUNICADO, estados.CANCELAR_CASO)
     _conferir_autor(linha, vinculos_no_caso(travado, autor), autor)
@@ -404,12 +632,17 @@ def cancelar_caso(caso, autor, motivo):
     motivo = motivo.strip()
     if not motivo:
         raise CondicaoNaoAtendida("Informe o motivo do cancelamento.")
+    if len(motivo) > TAMANHO_MAXIMO_DO_MOTIVO:
+        raise CondicaoNaoAtendida(
+            f"O motivo do cancelamento pode ter até {TAMANHO_MAXIMO_DO_MOTIVO} caracteres.")
     if travado.cancelado_em is not None:
         raise CondicaoNaoAtendida("Este caso já foi cancelado.")
+    if autor.pk == travado.titular_id:
+        _exigir_prova_de_vida(travado)
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
-    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+    pedidos = list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
     em_andamento = [pedido for pedido in pedidos if not pedido.finalizado]
     if not em_andamento:
         raise CondicaoNaoAtendida("Não há pedido em andamento neste caso.")
@@ -420,4 +653,5 @@ def cancelar_caso(caso, autor, motivo):
     travado.cancelado_por = autor
     travado.motivo_cancelamento = motivo
     travado.save(update_fields=["cancelado_em", "cancelado_por", "motivo_cancelamento"])
+    registrar_avisos_de_cancelamento(travado, em_andamento)
     return travado

@@ -21,6 +21,24 @@
 {% endblock %}
 
 {% block conteudo %}
+  {% if em_meu_nome %}
+    {% include "cartorio/_caso_em_seu_nome.html" with sobre_o_cadastro=True %}
+  {% endif %}
+
+  {# RF12: a pessoa chegou pelo link "Revogar a indicação": a linha dela já saiu do formulário. #}
+  {# RF12: the person came through the "Revogar a indicação" link: their row is already out of the form. #}
+  {% if revogando %}
+    <div class="aviso" role="status">
+      <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+      <div>
+        <strong>Você está revogando a indicação de {{ revogando.nome }}.</strong>
+        A linha de {{ revogando.nome }} já foi retirada do formulário.
+        Distribua os {{ revogando.percentual|floatformat:"-2" }}% entre os demais ou indique outra pessoa,
+        e informe o motivo no fim da página. Nada muda até você salvar.
+      </div>
+    </div>
+  {% endif %}
+
   {% if erros %}
     <div class="erros" role="alert" data-foco>
       <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
@@ -37,7 +55,10 @@
     {% csrf_token %}
 
     <h2>Beneficiários</h2>
-    <p class="ajuda">Os percentuais precisam somar 100%. Deixe em branco as linhas que não for usar.</p>
+    <p class="ajuda">
+      Os percentuais precisam somar 100%. Deixe em branco as linhas que não for usar.
+      Apagar a linha de um beneficiário revoga a indicação dele.
+    </p>
     <div class="rolagem">
       <table class="tabela-de-campos">
         <caption class="so-leitor">Beneficiários</caption>
@@ -98,8 +119,8 @@
 
     <h2>Pessoas de confiança</h2>
     <p class="ajuda">
-      São três pessoas diferentes. Duas delas precisam confirmar o evento antes de qualquer análise.
-      Um beneficiário não pode ser pessoa de confiança.
+      São três pessoas diferentes. A regra de cada país diz quantas precisam confirmar o evento antes de qualquer análise: pelo menos duas.
+      Um beneficiário não pode ser pessoa de confiança. Trocar uma pessoa pede o motivo.
     </p>
     <div class="empilhados formulario">
       <div class="campos">
@@ -122,8 +143,13 @@
       </div>
 
       <div>
-        <label for="motivo">Motivo desta alteração (opcional)</label>
-        <input type="text" id="motivo" name="motivo" value="{{ motivo }}" maxlength="200">
+        <label for="motivo">Motivo desta alteração</label>
+        <input type="text" id="motivo" name="motivo" value="{{ motivo }}" maxlength="{{ tamanho_do_motivo }}"
+               {% if revogando %}required {% endif %}aria-describedby="ajuda-motivo">
+        <p class="ajuda" id="ajuda-motivo">
+          Obrigatório quando você retira um beneficiário ou troca uma pessoa de confiança: a mudança fica no histórico com o motivo.
+          Nos outros casos, é opcional.
+        </p>
       </div>
     </div>
 

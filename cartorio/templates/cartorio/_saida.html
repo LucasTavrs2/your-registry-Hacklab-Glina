@@ -1,0 +1,30 @@
+{# Trecho reutilizado: a saída já executada de um pedido, com a conta gravada na hora da execução. #}
+{# Reused snippet: a request's exit already executed, with the calculation stored at execution time. #}
+<div class="parecer parecer-ok">
+  <h4 class="parecer-titulo">
+    <svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg>
+    Saída executada: {{ saida.nome }}
+  </h4>
+  <p class="meta">
+    Escolhida em <time class="num" datetime="{{ saida.registrada_em|date:'c' }}">{{ saida.registrada_em|date:"d/m/Y H:i" }}</time>,
+    com a conta feita na data de {{ saida.contas.data_referencia|date:"d/m/Y" }}. A escolha não pode ser alterada.
+  </p>
+  {% if saida.tipo == "resgate" %}
+    {% include "cartorio/_conta_resgate.html" with resgate=saida.contas.resgate %}
+  {% else %}
+    <p>
+      As <strong>{{ saida.contas.portabilidade.cotas }} cotas</strong>
+      {% if recebe.por_representante %}ficam com o representante, em nome do beneficiário.{% else %}passam para o nome do beneficiário.{% endif %}
+      Na portabilidade não há penalidade, e nenhum valor é pago.
+    </p>
+  {% endif %}
+  {# RF14: quem recebe a posição e a regra que diz isso. #}
+  {# RF14: who receives the position and the rule that says so. #}
+  {% if recebe %}
+    <p>Quem recebe: {{ recebe.texto }}. <span class="selo selo-contorno">{{ recebe.regra }}</span></p>
+  {% endif %}
+  <p>
+    <span class="selo">SIMULADO: nenhuma cota e nenhum valor mudaram de mãos de verdade</span>
+  </p>
+  <p class="meta">Protocolo da liquidação simulada: <span class="num" translate="no">{{ saida.protocolo }}</span></p>
+</div>

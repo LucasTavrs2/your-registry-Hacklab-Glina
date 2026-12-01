@@ -233,6 +233,11 @@ class Caso(models.Model):
     cancelado_por = models.ForeignKey(
         Usuario, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
     motivo_cancelamento = models.TextField(blank=True)
+    # Dias adiantados no relógio de teste deste caso. Fica em zero fora do modo
+    # de demonstração (ver cartorio/relogio.py).
+    # Days moved forward on this case's test clock. It stays at zero outside
+    # demo mode (see cartorio/relogio.py).
+    dias_adiantados = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ["-id"]
@@ -266,6 +271,11 @@ class Pedido(models.Model):
     caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="pedidos")
     beneficiario = models.ForeignKey(Beneficiario, on_delete=models.PROTECT, related_name="pedidos")
     estado = models.CharField(max_length=30, choices=estados.ESTADOS)
+    # Último dia em que o pedido pode ser contestado. É gravado quando o parecer
+    # aprova o pedido, com o prazo em dias que a regra efetiva define (RF10).
+    # Last day on which the request can be contested. It is stored when the
+    # opinion approves the request, with the number of days set by the effective rule (RF10).
+    contestacao_ate = models.DateField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
@@ -356,6 +366,8 @@ class Mensagem(RegistroImutavel):
     class Tipo(models.TextChoices):
         AVISO_BENEFICIARIO = "aviso_beneficiario", "Aviso ao beneficiário"
         PEDIDO_CONFIRMACAO = "pedido_confirmacao", "Pedido de confirmação"
+        CASO_CANCELADO = "caso_cancelado", "Aviso de caso cancelado"
+        AVISO_REPRESENTANTE = "aviso_representante", "Aviso ao representante cadastrado"
 
     caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="mensagens")
     pedido = models.ForeignKey(
@@ -465,6 +477,167 @@ class RevisaoAnalista(RegistroImutavel):
     def __str__(self):
         resultado = "aprovada" if self.aprovada else "reprovada"
         return f"Revisão {resultado} de {self.pedido.beneficiario.nome}"
+
+
+class Contestacao(RegistroImutavel):
+    """Contestação de um pedido aprovado, feita dentro do prazo (RF10).
+
+    Quem contesta é outro beneficiário do mesmo caso (ou o representante dele)
+    ou o assessor. Cada pedido recebe no máximo uma contestação, porque ela
+    tira o pedido do prazo e o leva à revisão humana. O motivo fica aqui, e
+    não na trilha de auditoria, que não guarda texto livre.
+
+    Contestation of an approved request, filed within the deadline (RF10).
+
+    It is filed by another beneficiary of the same case (or their
+    representative) or by the advisor. Each request gets at most one
+    contestation, because it takes the request out of the deadline and into
+    human review. The reason is kept here, not in the audit trail, which
+    stores no free text.
+    """
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="contestacao")
+    autor = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    motivo = models.TextField()
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"Contestação do pedido de {self.pedido.beneficiario.nome}"
+
+
+class DecisaoContestacao(RegistroImutavel):
+    """Decisão do analista sobre uma contestação, sempre com justificativa (RF10).
+
+    Aceitar encerra o pedido; rejeitar libera o pedido para a escolha da
+    saída. Como a contestação não pode ser editada, a decisão é um registro à parte.
+
+    The analyst's decision on a contestation, always with a justification (RF10).
+
+    Accepting closes the request; rejecting releases the request for the
+    choice of exit. Since the contestation cannot be edited, the decision is
+    a separate record.
+    """
+
+    contestacao = models.OneToOneField(Contestacao, on_delete=models.PROTECT, related_name="decisao")
+    analista = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    aceita = models.BooleanField()
+    justificativa = models.TextField()
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        resultado = "aceita" if self.aceita else "rejeitada"
+        return f"Contestação {resultado}: pedido de {self.contestacao.pedido.beneficiario.nome}"
+
+
+class ProvaDeVida(RegistroImutavel):
+    """Prova de vida do titular em um caso aberto em nome dele (RF12).
+
+    É SIMULADA: o protótipo não confere rosto nem documento. O registro guarda
+    só quem fez a prova, em qual caso e quando. Sem ele, o titular não cancela
+    o caso (ver cartorio/pedidos.py). Cada caso recebe no máximo uma prova.
+
+    The holder's proof of life in a case opened in their name (RF12).
+
+    It is SIMULATED: the prototype checks no face and no document. The record
+    keeps only who gave the proof, in which case and when. Without it, the
+    holder cannot cancel the case (see cartorio/pedidos.py). Each case gets
+    at most one proof.
+    """
+
+    caso = models.OneToOneField(Caso, on_delete=models.PROTECT, related_name="prova_de_vida")
+    titular = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"Prova de vida de {self.titular.get_full_name()} no {self.caso.codigo}"
+
+
+class RepresentanteDoPedido(RegistroImutavel):
+    """Representante cadastrado em um pedido, quando a regra exige um e o cadastro do titular não traz (RF14).
+
+    São dois casos: o recebimento indireto, em que a posição fica com um
+    representante local, e o beneficiário menor de idade indicado sem
+    representante legal. O cadastro do titular fica congelado no caso, então
+    o representante é ligado ao pedido. Quem cadastra é o assessor. Cada
+    pedido tem no máximo um, e o registro não muda depois de gravado.
+
+    Representative registered on a request, when the rule requires one and
+    the holder's registration has none (RF14).
+
+    There are two cases: indirect receipt, where the position stays with a
+    local representative, and an underage beneficiary named without a legal
+    representative. The holder's registration is frozen in the case, so the
+    representative is attached to the request. The advisor registers it. Each
+    request has at most one, and the record does not change once stored.
+    """
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="representante_cadastrado")
+    representante = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    # Citação da regra que exigiu o representante, como "BRI v1.0 item 5".
+    # Citation of the rule that required the representative, such as "BRI v1.0 item 5".
+    regra = models.CharField(max_length=60)
+    cadastrado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    registrado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.representante.get_full_name()} representa {self.pedido.beneficiario.nome}"
+
+
+def gerar_protocolo_da_saida():
+    """Protocolo sorteado da liquidação simulada, como SIM-7QM2XPK4.
+
+    Random protocol of the simulated settlement, such as SIM-7QM2XPK4.
+    """
+    return "SIM-" + "".join(secrets.choice(ALFABETO_DO_CODIGO) for _ in range(8))
+
+
+class Saida(RegistroImutavel):
+    """Saída escolhida pelo beneficiário e executada uma única vez (RF11).
+
+    Guarda a escolha, o que foi enviado ao motor e a conta que ele devolveu,
+    do jeito que estavam na hora da execução. Há no máximo uma saída por
+    pedido, e ela não pode ser editada nem apagada. A liquidação é simulada:
+    nenhuma cota e nenhum valor mudam de mãos de verdade.
+
+    Exit chosen by the beneficiary and executed only once (RF11).
+
+    It keeps the choice, what was sent to the engine and the calculation it
+    returned, exactly as they were at execution time. There is at most one
+    exit per request, and it can be neither edited nor deleted. The
+    settlement is simulated: no share and no amount really change hands.
+    """
+
+    class Tipo(models.TextChoices):
+        PORTABILIDADE = "portabilidade", "Portabilidade"
+        RESGATE = "resgate", "Resgate"
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="saida")
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    escolhida_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    # A entrada e a conta do motor, para a saída poder ser conferida depois.
+    # The engine's input and calculation, so the exit can be checked later.
+    entrada = models.JSONField()
+    calculo = models.JSONField()
+    protocolo = models.CharField(max_length=12, unique=True, default=gerar_protocolo_da_saida, editable=False)
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} do pedido de {self.pedido.beneficiario.nome} ({self.protocolo})"
 
 
 class Parecer(RegistroImutavel):
@@ -641,6 +814,11 @@ class RegistroAuditoria(RegistroImutavel):
             return f"Transição {dados['linha']} da tabela de estados"
         if "rota" in dados:
             return f"Tentou: {dados['rota']}"
+        if "dias" in dados:
+            return f"Relógio adiantado em {dados['dias']} dia(s), como simulação"
+        if "saida" in dados:
+            nome = {"portabilidade": "Portabilidade", "resgate": "Resgate"}.get(dados["saida"], dados["saida"])
+            return f"{nome}, com liquidação simulada"
         return ""
 
     @property

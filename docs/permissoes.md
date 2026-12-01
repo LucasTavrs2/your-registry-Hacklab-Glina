@@ -30,6 +30,10 @@ divergir da tabela de estados.
 | Enviar documento |  | sim | sim |  |  |  |  |  |
 | Responder ao pedido de confirmação |  |  |  | sim |  |  |  |  |
 | Emitir parecer |  |  |  |  |  |  |  | sim |
+| Liquidar a saída (simulado) |  |  |  |  |  |  |  | sim |
+| Fazer a prova de vida (simulada) | sim |  |  |  |  |  |  |  |
+| Cadastrar o representante do pedido |  |  |  |  | sim |  |  |  |
+| Adiantar o relógio de teste (simulado) |  |  |  |  | sim | sim |  |  |
 | Ver todos os casos |  |  |  |  | sim | sim | sim |  |
 | Ver a caixa de saída simulada |  |  |  |  | sim | sim | sim |  |
 | Ver a trilha de auditoria |  |  |  |  |  |  | sim |  |
@@ -37,15 +41,25 @@ divergir da tabela de estados.
 O que não está na matriz, ninguém faz. Uma conta sem papel, como a de
 administração, não faz nenhuma destas ações.
 
+O relógio de teste só existe em modo de demonstração e só para perfis
+fictícios. O reinício da demonstração fica fora da matriz: é aberto a qualquer
+visitante, como a tela de entrada, e também só existe em modo de demonstração
+(ver [estados.md](estados.md)).
+
 ## Papel e vínculo
 
 Ter o papel certo é só a primeira conferência. A segunda é o vínculo com o
 caso, conferido em `cartorio/pedidos.py`:
 
 - Beneficiário e representante só agem no pedido pelo qual respondem. No
-  pedido de outro beneficiário do mesmo caso, só podem contestar.
+  pedido de outro beneficiário do mesmo caso, só podem contestar, e só dentro
+  do prazo. Um representante de dois beneficiários do mesmo caso não contesta
+  o pedido pelo qual responde.
+- O representante cadastrado em um pedido pelo assessor responde por esse
+  pedido, como o representante legal indicado no cadastro.
 - Pessoa de confiança só responde nos casos de quem a indicou.
-- O titular só cancela o próprio caso e só altera o próprio cadastro.
+- O titular só cancela o próprio caso, depois da prova de vida, e só altera
+  o próprio cadastro. A analista cancela qualquer caso, com motivo.
 - Assessor, analista e auditor acompanham todos os casos.
 
 As duas conferências valem juntas. Um vínculo gravado com o papel errado, por
@@ -61,6 +75,8 @@ Quem pede não confirma, e quem confirma não executa:
 - Quem respondeu sobre o falecimento não executa a saída de um pedido.
 - O analista revisa e decide contestações, mas não comunica, não confirma e
   não escolhe a saída.
+- Quem vai receber não se indica sozinho: o representante de um pedido é
+  cadastrado pelo assessor, e quem aprova depois continua sendo o motor.
 - O auditor só lê.
 - Aprovar, negar e pedir documentos são ações do sistema, pelo motor de
   regras. Nenhuma pessoa faz essas ações.

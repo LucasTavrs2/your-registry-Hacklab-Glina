@@ -14,36 +14,90 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from cartorio import estados, papeis, trilha
+from cartorio import estados, papeis, relogio, trilha
 from cartorio.auditoria import verificar
-from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
+from cartorio.cadastro import TAMANHO_MAXIMO_DO_MOTIVO as TAMANHO_DO_MOTIVO_DO_CADASTRO
+from cartorio.cadastro import (
+    TOTAL_PESSOAS_CONFIANCA,
+    CadastroInvalido,
+    criar_versao,
+    historico_do_cadastro,
+    trocar_pessoas_de_confianca,
+    versao_vigente,
+)
+from cartorio.cancelamento import (
+    cancelar_com_prova_de_vida,
+    caso_aberto_do_titular,
+    pode_cancelar,
+    situacao_dos_pedidos,
+)
 from cartorio.confirmacoes import (
     casos_aguardando_resposta,
+    casos_sem_confirmacao_possivel,
     e_pessoa_de_confianca,
+    pedidos_sem_confirmacao_possivel,
     responder,
     situacao_das_confirmacoes,
 )
+from cartorio.contestacao import (
+    MAXIMO_DE_DIAS_POR_VEZ,
+    TAMANHO_MAXIMO_DO_TEXTO,
+    adiantar_relogio,
+    contestar,
+    decidir,
+    pedidos_aguardando_decisao,
+    pode_adiantar,
+    pode_contestar,
+    prazo_do_pedido,
+    sugestao_de_dias,
+)
 from cartorio.demo import PAPEIS_DEMO, PERFIS_DEMO
+from cartorio.demonstracao import reiniciar
 from cartorio.etapas import etapas_do_pedido, resumo_das_etapas
 from cartorio.exigencias import minimo_de_confirmacoes
-from cartorio.models import Caso, Confirmacao, Mensagem, Pedido, RegistroAuditoria, Usuario, VersaoCadastro
+from cartorio.models import (
+    Caso,
+    Confirmacao,
+    Contestacao,
+    DecisaoContestacao,
+    Mensagem,
+    Pedido,
+    ProvaDeVida,
+    RegistroAuditoria,
+    RepresentanteDoPedido,
+    Saida,
+    Usuario,
+    VersaoCadastro,
+)
 from cartorio.paises import PAISES
 from cartorio.parecer import (
     aguarda_revisao,
     apresentar,
+    pedidos_aguardando_representante,
     pedidos_aguardando_revisao,
+    quem_recebe,
     registrar_revisao,
     ultimo_parecer,
 )
+from cartorio.pedidos import TAMANHO_MAXIMO_DO_MOTIVO as TAMANHO_DO_MOTIVO_DO_CANCELAMENTO
 from cartorio.pedidos import (
     CondicaoNaoAtendida,
     abrir_caso,
+    cancelar_caso,
     executar,
     localizar_titular,
     titulares_sem_caso_aberto,
     vinculos,
 )
 from cartorio.permissoes import acao_exigida, registrar_negado
+from cartorio.representantes import (
+    cadastrar_representante,
+    o_que_falta,
+    pode_cadastrar,
+    representantes_disponiveis,
+)
+from cartorio.saidas import apresentar as apresentar_saidas
+from cartorio.saidas import apresentar_executada, escolher_saida
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
 
 # Quantas linhas de beneficiário o formulário mostra.
@@ -98,6 +152,10 @@ def inicio(request):
         "papeis": papeis,
         "escolhido": next((papel for papel in papeis if papel["codigo"] == pedido), None),
         "desatualizada": request.GET.get("desatualizada") == "1",
+        # O reinício da demonstração só aparece em modo de demonstração.
+        # The demo reset only shows up in demo mode.
+        "modo_demonstracao": relogio.modo_demonstracao(),
+        "reiniciada": request.GET.get("reiniciada") == "1",
     }
     return render(request, "cartorio/inicio.html", contexto)
 
@@ -204,10 +262,51 @@ def painel(request):
         "aguardando_resposta": casos_aguardando_resposta(request.user),
         "aguardando_revisao": (
             pedidos_aguardando_revisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
+        "aguardando_decisao": (
+            pedidos_aguardando_decisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
+        # RF14: pedidos parados em parecer à espera do representante. O assessor faz o cadastro.
+        # RF14: requests stopped at the opinion stage waiting for the representative. The advisor registers it.
+        "aguardando_representante": (
+            pedidos_aguardando_representante() if request.user.papel == Usuario.Papel.ASSESSOR else []),
+        # RF13: casos em que as pessoas de confiança já não bastam para confirmar. A analista decide o cancelamento.
+        # RF13: cases in which the trusted people are no longer enough to confirm. The analyst decides on the cancellation.
+        "sem_confirmacao": (
+            casos_sem_confirmacao_possivel() if request.user.papel == Usuario.Papel.ANALISTA else []),
+        # RF12: o titular com caso aberto em seu nome vê o alerta e o caminho da prova de vida.
+        # RF12: a holder with a case open in their name sees the alert and the way to the proof of life.
+        "em_meu_nome": _caso_em_nome_de(request.user),
     }
     return render(request, "cartorio/painel.html", contexto)
+
+
+def _ainda_seguem(caso, ids_parados):
+    """Pedidos em andamento do caso que não estão parados por falta de confirmação.
+
+    O cancelamento do caso encerra também esses pedidos, e a tela avisa disso.
+
+    Ongoing requests of the case that are not stopped for lack of confirmation.
+
+    Cancelling the case closes these requests too, and the screen warns about it.
+    """
+    return [
+        pedido for pedido in caso.pedidos.select_related("beneficiario").order_by("id")
+        if not pedido.finalizado and pedido.pk not in ids_parados
+    ]
+
+
+def _caso_em_nome_de(usuario):
+    """Para o titular: o caso aberto em nome dele e a situação dos pedidos. Para os demais, None.
+
+    For a holder: the case open in their name and the situation of its requests. For everyone else, None.
+    """
+    if usuario.papel != Usuario.Papel.TITULAR:
+        return None
+    registro = caso_aberto_do_titular(usuario)
+    if registro is None:
+        return None
+    return {"caso": registro, **situacao_dos_pedidos(registro)}
 
 
 # ---------------------------------------------------------------------------
@@ -223,8 +322,11 @@ def cadastro(request):
     """
     contexto = {
         "vigente": versao_vigente(request.user),
-        "historico": VersaoCadastro.objects.filter(titular=request.user),
+        # RF12: cada linha do histórico diz quem teve a indicação revogada naquela versão.
+        # RF12: each history row says whose nomination was revoked in that version.
+        "historico": historico_do_cadastro(request.user),
         "posicao": getattr(request.user, "posicao", None),
+        "em_meu_nome": _caso_em_nome_de(request.user),
     }
     return render(request, "cartorio/cadastro.html", contexto)
 
@@ -237,7 +339,18 @@ def cadastro_versao(request, numero):
     """
     versao = get_object_or_404(VersaoCadastro, titular=request.user, numero=numero)
     vigente = versao_vigente(request.user)
-    return render(request, "cartorio/cadastro_versao.html", {"versao": versao, "vigente": vigente})
+    mudancas = next(
+        (linha for linha in historico_do_cadastro(request.user) if linha["versao"].pk == versao.pk), {})
+    contexto = {
+        "versao": versao,
+        "vigente": vigente,
+        "revogadas": mudancas.get("revogadas", []),
+        # RF13: quem entrou e quem saiu das pessoas de confiança nesta versão.
+        # RF13: who came in and who left among the trusted people in this version.
+        "entraram": mudancas.get("entraram", []),
+        "sairam": mudancas.get("sairam", []),
+    }
+    return render(request, "cartorio/cadastro_versao.html", contexto)
 
 
 @acao_exigida(trilha.ALTERAR_CADASTRO)
@@ -248,6 +361,9 @@ def cadastro_editar(request):
     """
     vigente = versao_vigente(request.user)
     erros = []
+    # RF12: o link "Revogar a indicação" abre este formulário já sem a linha daquela pessoa.
+    # RF12: the "Revogar a indicação" link opens this form already without that person's row.
+    revogando = _beneficiario_a_revogar(vigente, request.GET.get("revogar", ""))
 
     if request.method == "POST":
         linhas, beneficiarios, erros = _ler_beneficiarios(request.POST)
@@ -275,7 +391,7 @@ def cadastro_editar(request):
             except CadastroInvalido as invalido:
                 erros = invalido.erros
     else:
-        linhas, ids_confianca, instrucoes = _valores_iniciais(vigente)
+        linhas, ids_confianca, instrucoes = _valores_iniciais(vigente, sem=revogando)
         motivo = ""
 
     contexto = {
@@ -288,12 +404,67 @@ def cadastro_editar(request):
         ],
         "instrucoes": instrucoes,
         "motivo": motivo,
+        "tamanho_do_motivo": TAMANHO_DO_MOTIVO_DO_CADASTRO,
+        "revogando": revogando,
+        "em_meu_nome": _caso_em_nome_de(request.user),
         "paises": list(PAISES.items()),
         "opcoes_usuario": _opcoes(Usuario.Papel.BENEFICIARIO),
         "opcoes_representante": _opcoes(Usuario.Papel.REPRESENTANTE),
         "opcoes_confianca": _opcoes(Usuario.Papel.PESSOA_CONFIANCA),
     }
     return render(request, "cartorio/cadastro_editar.html", contexto)
+
+
+@acao_exigida(trilha.ALTERAR_CADASTRO)
+def cadastro_confianca(request):
+    """RF13: troca de pessoas de confiança sem refazer o cadastro. Salvar cria uma versão nova.
+
+    A tela só pede as três pessoas e o motivo. Beneficiários, percentuais e
+    instruções são copiados da versão vigente.
+
+    RF13: replacement of trusted people without redoing the registration. Saving creates a new version.
+
+    The screen only asks for the three people and the reason. Beneficiaries,
+    percentages and instructions are copied from the current version.
+    """
+    vigente = versao_vigente(request.user)
+    if vigente is None:
+        # Sem cadastro ainda, o caminho é o formulário completo.
+        # With no registration yet, the way is the full form.
+        return redirect("cadastro_editar")
+
+    atuais = [str(indicada.usuario_id) for indicada in vigente.pessoas_confianca.all()]
+    erros = []
+    if request.method == "POST":
+        ids_confianca = [request.POST.get(f"confianca_{i}", "") for i in range(TOTAL_PESSOAS_CONFIANCA)]
+        motivo = request.POST.get("motivo", "").strip()
+        encontradas = {
+            str(usuario.pk): usuario
+            for usuario in Usuario.objects.filter(pk__in=[i for i in ids_confianca if i.isdigit()])
+        }
+        pessoas = [encontradas[i] for i in ids_confianca if i in encontradas]
+        try:
+            trocar_pessoas_de_confianca(request.user, request.user, pessoas, motivo)
+            return redirect("cadastro")
+        except CadastroInvalido as invalido:
+            erros = invalido.erros
+    else:
+        ids_confianca = (atuais + [""] * TOTAL_PESSOAS_CONFIANCA)[:TOTAL_PESSOAS_CONFIANCA]
+        motivo = ""
+
+    contexto = {
+        "vigente": vigente,
+        "erros": erros,
+        "confianca": [
+            {"indice": i, "numero": i + 1, "valor": ids_confianca[i]}
+            for i in range(TOTAL_PESSOAS_CONFIANCA)
+        ],
+        "motivo": motivo,
+        "tamanho_do_motivo": TAMANHO_DO_MOTIVO_DO_CADASTRO,
+        "opcoes_confianca": _opcoes(Usuario.Papel.PESSOA_CONFIANCA),
+        "em_meu_nome": _caso_em_nome_de(request.user),
+    }
+    return render(request, "cartorio/cadastro_confianca.html", contexto)
 
 
 def _opcoes(papel):
@@ -310,16 +481,31 @@ def _linha_vazia(indice):
             "percentual": "", "usuario": "", "representante": ""}
 
 
-def _valores_iniciais(vigente):
+def _beneficiario_a_revogar(vigente, valor):
+    """Beneficiário da versão vigente escolhido no link "Revogar a indicação", ou None.
+
+    Beneficiary of the current version picked on the "Revogar a indicação" link, or None.
+    """
+    if vigente is None or not valor.isdigit():
+        return None
+    return vigente.beneficiarios.filter(pk=int(valor)).first()
+
+
+def _valores_iniciais(vigente, sem=None):
     """Preenche o formulário com a versão vigente, ou em branco se não houver.
 
+    Com "sem", deixa de fora o beneficiário cuja indicação está sendo revogada.
+
     Fills the form with the current version, or blank when there is none.
+
+    With "sem", it leaves out the beneficiary whose nomination is being revoked.
     """
     linhas = [_linha_vazia(i) for i in range(LINHAS_BENEFICIARIOS)]
     ids_confianca = [""] * TOTAL_PESSOAS_CONFIANCA
     instrucoes = ""
     if vigente is not None:
-        for linha, b in zip(linhas, vigente.beneficiarios.all()):
+        mantidos = [b for b in vigente.beneficiarios.all() if sem is None or b.pk != sem.pk]
+        for linha, b in zip(linhas, mantidos):
             linha.update({
                 "nome": b.nome,
                 "pais": b.pais,
@@ -428,11 +614,18 @@ PROXIMO_PASSO = {
     estados.AGUARDANDO_CONFIRMACOES: "Recebemos os documentos. Agora as pessoas de confiança precisam confirmar o evento.",
     estados.EM_PARECER: "O pedido foi analisado conforme as regras e tem pendências. Veja o parecer abaixo.",
     estados.PRAZO_CONTESTACAO: "O pedido foi aprovado pelas regras e está no prazo em que pode ser contestado.",
-    estados.REVISAO_HUMANA: "O pedido foi contestado e está em revisão por uma pessoa da equipe.",
-    estados.AGUARDANDO_ESCOLHA: "O pedido está liberado. Falta escolher entre portabilidade e resgate.",
-    estados.EXECUTADO: "O pedido foi concluído.",
+    estados.REVISAO_HUMANA: "O pedido foi contestado dentro do prazo e está em revisão por uma analista da equipe.",
+    estados.AGUARDANDO_ESCOLHA: "O pedido está liberado. Falta escolher a saída: veja as contas antes de decidir.",
+    estados.EXECUTADO: "O pedido foi concluído. A saída escolhida está abaixo, com a conta.",
     estados.ENCERRADO: "O pedido foi encerrado.",
 }
+
+# RF12: o que a pessoa lê quando o pedido foi encerrado pelo cancelamento do caso. O motivo não aparece.
+# RF12: what the person reads when the request was closed by the case's cancellation. The reason is not shown.
+PEDIDO_ENCERRADO_PELO_CANCELAMENTO = (
+    "O caso foi cancelado, e este pedido foi encerrado. Nada foi liberado por ele, "
+    "e você não precisa fazer mais nada."
+)
 
 
 @acao_exigida(estados.COMUNICAR_EVENTO)
@@ -507,25 +700,59 @@ def caso(request, codigo):
     Anyone with no link to the case gets "not found", so the page does not
     confirm that the case exists.
     """
-    registro = get_object_or_404(Caso.objects.select_related("titular", "versao", "comunicado_por"),
-                                 codigo=codigo.upper())
+    registro = get_object_or_404(
+        Caso.objects.select_related("titular", "versao", "comunicado_por", "cancelado_por"),
+        codigo=codigo.upper())
+    # RF12: o titular não vê os pedidos. A página dele no caso é a da prova de vida.
+    # RF12: the holder does not see the requests. Their page in the case is the proof-of-life one.
+    if registro.titular_id == request.user.pk and request.user.papel == Usuario.Papel.TITULAR:
+        return redirect("prova_de_vida", codigo=registro.codigo)
     da_equipe = request.user.papel in EQUIPE
     confirmacoes = situacao_das_confirmacoes(registro)
     positivas = sum(1 for linha in confirmacoes if linha["resposta"] and linha["resposta"].confirma)
     negativas = sum(1 for linha in confirmacoes if linha["resposta"] and not linha["resposta"].confirma)
 
+    hoje = relogio.hoje(registro)
+    eh_analista = request.user.papel == Usuario.Papel.ANALISTA
+    # RF13: pedidos que não têm mais como reunir as confirmações exigidas.
+    # RF13: requests that can no longer gather the required confirmations.
+    parados = pedidos_sem_confirmacao_possivel(registro)
+    ids_parados = {pedido.pk for pedido in parados}
     cartoes = []
-    for pedido in registro.pedidos.select_related("beneficiario"):
+    # Pedidos de outros beneficiários do caso: a pessoa não vê o cartão, só o que pode contestar ou já contestou.
+    # Requests of the case's other beneficiaries: the person does not see the card, only what they may contest or already contested.
+    outros = []
+    for pedido in registro.pedidos.select_related("beneficiario", "caso"):
         responde = estados.RESPONSAVEL in vinculos(pedido, request.user)
+        contestacao = Contestacao.objects.filter(pedido=pedido).select_related("autor").first()
+        decisao = (
+            DecisaoContestacao.objects.filter(contestacao=contestacao).select_related("analista").first()
+            if contestacao else None)
+        saida = Saida.objects.filter(pedido=pedido).first()
+        no_prazo = pedido.estado == estados.PRAZO_CONTESTACAO
+        prazo = prazo_do_pedido(pedido, hoje) if no_prazo else None
+        contestavel = no_prazo and pode_contestar(pedido, request.user)
         if not (da_equipe or responde):
+            minha = contestacao is not None and contestacao.autor_id == request.user.pk
+            if contestavel or minha:
+                outros.append({
+                    "pedido": pedido,
+                    "prazo": prazo,
+                    "pode_contestar": contestavel,
+                    "contestacao": contestacao if minha else None,
+                    "decisao": decisao if minha else None,
+                })
             continue
         minimo = minimo_de_confirmacoes(pedido)
+        proximo_passo = PROXIMO_PASSO.get(pedido.estado, "")
+        if pedido.estado == estados.ENCERRADO and pedido.transicoes.filter(acao=estados.CANCELAR_CASO).exists():
+            proximo_passo = PEDIDO_ENCERRADO_PELO_CANCELAMENTO
         cartoes.append({
             "pedido": pedido,
             "responde": responde,
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
             "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
-            "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            "proximo_passo": proximo_passo,
             # Trilho de etapas do pedido e a frase que resume a posição nele.
             # Step track of the request and the sentence that sums up the position on it.
             "etapas": etapas_do_pedido(pedido.estado),
@@ -534,6 +761,7 @@ def caso(request, codigo):
             # The beneficiary sees only the confirmation count, never who answered.
             "aguarda_confirmacoes": pedido.estado == estados.AGUARDANDO_CONFIRMACOES,
             "confirmacoes_exigidas": minimo[0] if minimo else None,
+            "sem_confirmacao": pedido.pk in ids_parados,
             "documentos": pedido.documentos.all(),
             # O percentual só aparece para o beneficiário depois da prova de identidade.
             # The percentage is only shown to the beneficiary after the identity check.
@@ -541,6 +769,26 @@ def caso(request, codigo):
             "parecer": apresentar(ultimo_parecer(pedido)),
             "pode_revisar": request.user.papel == Usuario.Papel.ANALISTA and aguarda_revisao(pedido),
             "revisoes": pedido.revisoes.select_related("analista") if da_equipe else [],
+            # RF10: o prazo de contestação, a contestação e a decisão do analista.
+            # RF10: the contestation deadline, the contestation and the analyst's decision.
+            "prazo": prazo,
+            "pode_contestar": contestavel,
+            "contestacao": contestacao,
+            # O motivo é lido pela equipe e por quem contestou. Quem responde pelo pedido vê só que houve contestação.
+            # The reason is read by the staff and by whoever contested. The person answering for the request only sees that there was one.
+            "ver_motivo": contestacao is not None and (da_equipe or contestacao.autor_id == request.user.pk),
+            "decisao": decisao,
+            "pode_decidir": eh_analista and pedido.estado == estados.REVISAO_HUMANA and decisao is None,
+            # RF11: quem responde pelo pedido escolhe a saída; depois de executada, todos veem a conta gravada.
+            # RF11: the person answering for the request chooses the exit; once executed, everyone sees the stored calculation.
+            "pode_escolher": responde and pedido.estado == estados.AGUARDANDO_ESCOLHA,
+            "saida": apresentar_executada(saida) if saida else None,
+            # RF14: o representante cadastrado no pedido, o cadastro pelo assessor e quem recebe a posição.
+            # RF14: the representative registered on the request, the registration by the advisor and who receives the position.
+            "representante_cadastrado": (
+                RepresentanteDoPedido.objects.filter(pedido=pedido).select_related("representante", "cadastrado_por").first()),
+            "pode_cadastrar_representante": pode_cadastrar(pedido, request.user),
+            "recebe": quem_recebe(pedido) if saida else None,
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
@@ -561,9 +809,28 @@ def caso(request, codigo):
         # O texto do topo muda quando o caso já reuniu as confirmações que a regra exige.
         # The text at the top changes once the case has gathered the confirmations the rule requires.
         "evento_confirmado": maior_exigencia > 0 and positivas >= maior_exigencia,
-        # Se as pessoas que ainda podem confirmar não bastam, a equipe precisa agir.
-        # If the people who can still confirm are not enough, the staff must act.
-        "confirmacao_em_risco": len(confirmacoes) - negativas < maior_exigencia,
+        # RF13: se as pessoas que ainda podem confirmar não bastam, a equipe vê quais pedidos pararam
+        # e quais ainda seguem, e a analista decide o cancelamento.
+        # RF13: if the people who can still confirm are not enough, the staff see which requests
+        # stopped and which still go on, and the analyst decides on the cancellation.
+        "sem_confirmacao": parados if da_equipe else [],
+        "ainda_seguem": _ainda_seguem(registro, ids_parados) if da_equipe and parados else [],
+        "outros": outros,
+        # Relógio de teste do caso: quem pode adiantar vê o formulário; os demais, só o aviso de que foi adiantado.
+        # The case's test clock: whoever may move it sees the form; everyone else, only the notice that it was moved.
+        "relogio": {
+            "hoje": hoje,
+            "adiantados": registro.dias_adiantados,
+            "pode_adiantar": pode_adiantar(registro, request.user),
+            "sugestao": sugestao_de_dias(registro) or 1,
+            "maximo": MAXIMO_DE_DIAS_POR_VEZ,
+        },
+        "tamanho_maximo": TAMANHO_MAXIMO_DO_TEXTO,
+        # RF12: a analista cancela o caso; a equipe vê a prova de vida e se o cadastro mudou depois da comunicação.
+        # RF12: the analyst cancels the case; the staff see the proof of life and whether the registration changed after the report.
+        "pode_cancelar": eh_analista and pode_cancelar(registro, request.user),
+        "prova_de_vida": ProvaDeVida.objects.filter(caso=registro).first() if da_equipe else None,
+        "versao_atual": versao_vigente(registro.titular) if da_equipe else None,
     }
     return render(request, "cartorio/caso.html", contexto)
 
@@ -792,3 +1059,371 @@ def revisao_registrar(request, codigo, pedido_id):
             # No justification or no pending review: nothing is stored.
             pass
     return redirect("caso", codigo=codigo.upper())
+
+
+# ---------------------------------------------------------------------------
+# RF10: prazo de contestação, contestação e decisão do analista.
+# RF10: contestation deadline, contestation and the analyst's decision.
+# ---------------------------------------------------------------------------
+
+# Linha da tabela que diz quem contesta: outro beneficiário do caso ou o assessor.
+# Table row that says who contests: another beneficiary of the case or the advisor.
+_QUEM_CONTESTA = set(estados.transicao(estados.PRAZO_CONTESTACAO, estados.CONTESTAR).quem)
+
+
+@login_required
+def contestar_pedido(request, codigo, pedido_id):
+    """Transição 9: tela em que outro beneficiário do caso ou o assessor contesta um pedido aprovado.
+
+    Quem não tem o papel e o vínculo para contestar recebe "não encontrado".
+    Fora do prazo, ou com o pedido já em outro estado, a pessoa volta para o caso.
+
+    Transition 9: screen where another beneficiary of the case or the advisor
+    contests an approved request.
+
+    Anyone without the role and link to contest gets "not found". Outside the
+    deadline, or with the request already in another state, the person goes
+    back to the case.
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("caso", "beneficiario"),
+                               pk=pedido_id, caso__codigo=codigo.upper())
+    meus = vinculos(pedido, request.user)
+    if (not papeis.pode(request.user.papel, estados.CONTESTAR)
+            or not meus & _QUEM_CONTESTA or estados.RESPONSAVEL in meus):
+        registrar_negado(request, pedido=pedido)
+        raise Http404("Pedido não encontrado.")
+    if not pode_contestar(pedido, request.user):
+        return redirect("caso", codigo=pedido.caso.codigo)
+
+    erro = ""
+    motivo = ""
+    if request.method == "POST":
+        motivo = request.POST.get("motivo", "").strip()
+        if request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            try:
+                contestar(pedido, request.user, motivo)
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except CondicaoNaoAtendida as recusa:
+                erro = str(recusa)
+            except estados.TransicaoInvalida:
+                # Outra pessoa contestou primeiro, ou o prazo venceu enquanto a tela estava aberta.
+                # Someone else contested first, or the deadline expired while the screen was open.
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except PermissionDenied:
+                registrar_negado(request, pedido=pedido)
+                raise Http404("Pedido não encontrado.")
+
+    contexto = {
+        "caso": pedido.caso,
+        "pedido": pedido,
+        "prazo": prazo_do_pedido(pedido),
+        "erro": erro,
+        "motivo": motivo,
+        "tamanho_maximo": TAMANHO_MAXIMO_DO_TEXTO,
+    }
+    return render(request, "cartorio/contestar.html", contexto)
+
+
+@require_POST
+@acao_exigida(estados.REJEITAR_CONTESTACAO)
+def contestacao_decidir(request, codigo, pedido_id):
+    """Transições 11 e 12: a analista aceita ou rejeita a contestação, com justificativa.
+
+    Transitions 11 and 12: the analyst accepts or rejects the contestation, with a justification.
+    """
+    pedido = get_object_or_404(Pedido, pk=pedido_id, caso__codigo=codigo.upper())
+    escolha = request.POST.get("decisao", "")
+    if escolha in ("aceitar", "rejeitar"):
+        try:
+            decidir(pedido, request.user, aceita=(escolha == "aceitar"),
+                    justificativa=request.POST.get("justificativa", ""))
+        except (CondicaoNaoAtendida, estados.TransicaoInvalida):
+            # Sem justificativa, ou o pedido já saiu da revisão humana: nada é gravado.
+            # No justification, or the request already left human review: nothing is stored.
+            pass
+    return redirect("caso", codigo=codigo.upper())
+
+
+@require_POST
+@acao_exigida(trilha.ADIANTAR_RELOGIO)
+def relogio_adiantar(request, codigo):
+    """Adianta o relógio de teste de um caso. Só existe em modo de demonstração.
+
+    Moves a case's test clock forward. It only exists in demo mode.
+    """
+    if not relogio.modo_demonstracao():
+        raise Http404("Página não encontrada.")
+    registro = get_object_or_404(Caso, codigo=codigo.upper())
+    try:
+        dias = int(request.POST.get("dias", ""))
+    except ValueError:
+        dias = 0
+    try:
+        adiantar_relogio(registro, dias, request.user)
+    except CondicaoNaoAtendida:
+        # Número de dias fora do limite, ou caso cancelado: nada é gravado.
+        # Number of days out of range, or cancelled case: nothing is stored.
+        pass
+    except PermissionDenied:
+        registrar_negado(request, caso=registro)
+        raise
+    return redirect("caso", codigo=registro.codigo)
+
+
+# ---------------------------------------------------------------------------
+# RF11: escolha entre portabilidade e resgate, com a conta, e execução única.
+# RF11: choice between portability and redemption, with the calculation, and single execution.
+# ---------------------------------------------------------------------------
+
+@login_required
+def saida_escolher(request, codigo, pedido_id):
+    """Transição 13: o responsável pelo pedido vê a conta das saídas permitidas e escolhe uma.
+
+    A escolha é feita em dois passos na mesma tela: marcar a saída e a
+    declaração, e depois confirmar. Depois de confirmada, não muda.
+
+    Transition 13: the person answering for the request sees the calculation
+    of the allowed exits and picks one.
+
+    The choice takes two steps on the same screen: ticking the exit and the
+    statement, and then confirming. Once confirmed, it does not change.
+    """
+    pedido = _pedido_do_responsavel(request, codigo, pedido_id)
+    contas = apresentar_saidas(pedido) if pedido.estado == estados.AGUARDANDO_ESCOLHA else None
+    if contas is None:
+        return redirect("caso", codigo=pedido.caso.codigo)
+
+    erro = ""
+    escolhida = ""
+    if request.method == "POST":
+        escolhida = request.POST.get("saida", "")
+        if escolhida not in contas["permitidas"]:
+            erro = "Escolha uma das saídas disponíveis para este pedido."
+        elif request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        elif request.POST.get("referencia") != contas["referencia"]:
+            # A página ficou aberta e a data mudou: a faixa da penalidade pode ser outra.
+            # The page stayed open and the date changed: the penalty bracket may be different.
+            erro = "A data mudou desde que esta página foi aberta. Confira as contas de novo antes de confirmar."
+        else:
+            try:
+                escolher_saida(pedido, request.user, escolhida)
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except CondicaoNaoAtendida as recusa:
+                erro = str(recusa)
+            except estados.TransicaoInvalida:
+                # Dois cliques no botão: a saída já foi executada.
+                # Double click on the button: the exit was already executed.
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except PermissionDenied:
+                # Separação de funções: quem respondeu sobre o falecimento não executa a saída.
+                # Separation of duties: whoever answered about the death does not execute the exit.
+                registrar_negado(request, pedido=pedido)
+                raise
+
+    contexto = {
+        "caso": pedido.caso,
+        "pedido": pedido,
+        "contas": contas,
+        "escolhida": escolhida,
+        "erro": erro,
+        # RF14: quem recebe a posição e a regra que diz isso.
+        # RF14: who receives the position and the rule that says so.
+        "recebe": quem_recebe(pedido),
+    }
+    return render(request, "cartorio/saida.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# RF14: cadastro do representante do pedido, pelo assessor.
+# RF14: registration of the request's representative, by the advisor.
+# ---------------------------------------------------------------------------
+
+@acao_exigida(trilha.CADASTRAR_REPRESENTANTE)
+def representante_cadastrar(request, codigo, pedido_id):
+    """Tela em que o assessor cadastra o representante local ou legal de um pedido parado em parecer.
+
+    Depois do cadastro, o motor de regras avalia o pedido de novo. Se o pedido
+    não tem mais essa pendência, a pessoa volta para o caso.
+
+    Screen where the advisor registers the local or legal representative of a
+    request stopped at the opinion stage.
+
+    After the registration, the rules engine evaluates the request again. If
+    the request no longer has this pending item, the person goes back to the case.
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("caso__titular", "beneficiario"),
+                               pk=pedido_id, caso__codigo=codigo.upper())
+    falta = o_que_falta(pedido)
+    if falta is None:
+        return redirect("caso", codigo=pedido.caso.codigo)
+
+    opcoes = list(representantes_disponiveis(pedido))
+    erro = ""
+    escolhido = ""
+    if request.method == "POST":
+        escolhido = request.POST.get("representante", "")
+        representante = next((opcao for opcao in opcoes if str(opcao.pk) == escolhido), None)
+        if representante is None:
+            erro = "Escolha quem vai ser o representante."
+        elif request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            try:
+                cadastrar_representante(pedido, request.user, representante)
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except CondicaoNaoAtendida:
+                # Outro assessor cadastrou primeiro, ou o pedido saiu de parecer com a tela aberta.
+                # Another advisor registered first, or the request left the opinion stage while the screen was open.
+                return redirect("caso", codigo=pedido.caso.codigo)
+
+    contexto = {
+        "caso": pedido.caso,
+        "pedido": pedido,
+        "falta": falta,
+        "opcoes": opcoes,
+        "escolhido": escolhido,
+        "erro": erro,
+    }
+    return render(request, "cartorio/representante.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# RF12: prova de vida do titular e cancelamento do caso.
+# RF12: the holder's proof of life and the cancellation of the case.
+# ---------------------------------------------------------------------------
+
+@login_required
+def prova_de_vida(request, codigo):
+    """Página do titular no caso aberto em nome dele: prova de vida (simulada) e cancelamento.
+
+    A prova e o cancelamento são feitos juntos, em um passo só: enquanto a
+    prova não vale, o caso segue; quando vale, o caso para. Quem não é o
+    titular do caso recebe "não encontrado".
+
+    The holder's page in the case opened in their name: proof of life (simulated) and cancellation.
+
+    The proof and the cancellation happen together, in a single step: while
+    the proof does not count, the case goes on; once it counts, the case
+    stops. Anyone who is not the holder of the case gets "not found".
+    """
+    registro = get_object_or_404(
+        Caso.objects.select_related("titular", "versao", "comunicado_por", "cancelado_por"),
+        codigo=codigo.upper())
+    if registro.titular_id != request.user.pk or not papeis.pode(request.user.papel, trilha.PROVA_DE_VIDA):
+        registrar_negado(request, caso=registro)
+        raise Http404("Caso não encontrado.")
+
+    erro = ""
+    motivo = ""
+    if request.method == "POST" and registro.cancelado_em is None:
+        motivo = request.POST.get("motivo", "").strip()
+        if request.POST.get("prova") != "sim":
+            erro = "Marque a prova de vida para continuar."
+        else:
+            try:
+                cancelar_com_prova_de_vida(registro, request.user, motivo)
+                return redirect("prova_de_vida", codigo=registro.codigo)
+            except CondicaoNaoAtendida as recusa:
+                # Dois cliques no botão, ou a analista cancelou primeiro: a página mostra o caso cancelado.
+                # Double click on the button, or the analyst cancelled first: the page shows the cancelled case.
+                if Caso.objects.filter(pk=registro.pk, cancelado_em__isnull=False).exists():
+                    return redirect("prova_de_vida", codigo=registro.codigo)
+                erro = str(recusa)
+
+    contexto = {
+        "caso": registro,
+        **situacao_dos_pedidos(registro),
+        "prova": ProvaDeVida.objects.filter(caso=registro).first(),
+        "cancelado_por_mim": registro.cancelado_por_id == request.user.pk,
+        "vigente": versao_vigente(request.user),
+        "erro": erro,
+        "motivo": motivo,
+        "tamanho_maximo": TAMANHO_DO_MOTIVO_DO_CANCELAMENTO,
+    }
+    return render(request, "cartorio/prova_de_vida.html", contexto)
+
+
+@acao_exigida(estados.CANCELAR_CASO)
+def caso_cancelar(request, codigo):
+    """Transição 14 pela analista: tela que mostra o que o cancelamento faz e pede o motivo.
+
+    O titular cancela pela página da prova de vida, então esta tela o manda
+    para lá. Titular de outro caso recebe "não encontrado".
+
+    Transition 14 by the analyst: screen that shows what the cancellation does and asks for the reason.
+
+    The holder cancels through the proof-of-life page, so this screen sends
+    them there. The holder of another case gets "not found".
+    """
+    registro = get_object_or_404(Caso.objects.select_related("titular", "versao"), codigo=codigo.upper())
+    if request.user.papel != Usuario.Papel.ANALISTA:
+        if registro.titular_id == request.user.pk:
+            return redirect("prova_de_vida", codigo=registro.codigo)
+        registrar_negado(request, caso=registro)
+        raise Http404("Caso não encontrado.")
+    if not pode_cancelar(registro, request.user):
+        return redirect("caso", codigo=registro.codigo)
+
+    erro = ""
+    motivo = ""
+    if request.method == "POST":
+        motivo = request.POST.get("motivo", "").strip()
+        if request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            try:
+                cancelar_caso(registro, request.user, motivo)
+                return redirect("caso", codigo=registro.codigo)
+            except CondicaoNaoAtendida as recusa:
+                # O titular cancelou primeiro, ou os pedidos terminaram enquanto a tela estava aberta.
+                # The holder cancelled first, or the requests finished while the screen was open.
+                if not pode_cancelar(Caso.objects.get(pk=registro.pk), request.user):
+                    return redirect("caso", codigo=registro.codigo)
+                erro = str(recusa)
+
+    parados = pedidos_sem_confirmacao_possivel(registro)
+    contexto = {
+        "caso": registro,
+        **situacao_dos_pedidos(registro),
+        # RF13: quando o cancelamento vem da falta de confirmação, a tela diz quais pedidos pararam e quais seguem.
+        # RF13: when the cancellation comes from the lack of confirmation, the screen says which requests stopped and which go on.
+        "sem_confirmacao": parados,
+        "ainda_seguem": _ainda_seguem(registro, {pedido.pk for pedido in parados}) if parados else [],
+        "erro": erro,
+        "motivo": motivo,
+        "tamanho_maximo": TAMANHO_DO_MOTIVO_DO_CANCELAMENTO,
+    }
+    return render(request, "cartorio/cancelar.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# Reinício da demonstração.
+# Demo reset.
+# ---------------------------------------------------------------------------
+
+def reiniciar_demonstracao(request):
+    """Tela que confirma e executa o reinício dos dados fictícios.
+
+    É aberta a qualquer visitante, como a tela de entrada, porque o link
+    público é um banco só e não tem contas. Só existe em modo de demonstração
+    (ver cartorio/demonstracao.py).
+
+    Screen that confirms and runs the reset of the fictional data.
+
+    It is open to any visitor, like the entry screen, because the public link
+    is a single database with no accounts. It only exists in demo mode (see
+    cartorio/demonstracao.py).
+    """
+    if not relogio.modo_demonstracao():
+        raise Http404("Página não encontrada.")
+    erro = ""
+    if request.method == "POST":
+        if request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            reiniciar(ator=request.user if request.user.is_authenticated else None)
+            return redirect(reverse("inicio") + "?reiniciada=1")
+    return render(request, "cartorio/reiniciar.html", {"erro": erro})

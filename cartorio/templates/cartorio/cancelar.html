@@ -1,0 +1,85 @@
+{% extends "cartorio/base.html" %}
+
+{# RF12: a analista cancela o caso, com motivo. A tela mostra antes o que o cancelamento faz. #}
+{# RF12: the analyst cancels the case, with a reason. The screen first shows what the cancellation does. #}
+
+{% block titulo %}Cancelar o caso {{ caso.codigo }} - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <nav aria-label="Você está em">
+    <ol class="migalhas">
+      <li><a href="{% url 'casos' %}">Casos</a></li>
+      <li><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg><a href="{% url 'caso' caso.codigo %}"><span class="num" translate="no">{{ caso.codigo }}</span></a></li>
+      <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Cancelar</li>
+    </ol>
+  </nav>
+  <h1>Cancelar o caso <span class="num" translate="no">{{ caso.codigo }}</span></h1>
+  <p class="lead">
+    Cancele quando a comunicação do falecimento de {{ caso.titular.get_full_name }} não se sustenta:
+    foi um engano, o titular está vivo ou há sinal de fraude.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="formulario">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    {# RF13: a analista chegou aqui porque as pessoas de confiança do caso não bastam para confirmar. #}
+    {# RF13: the analyst got here because the case's trusted people are not enough to confirm. #}
+    {% if sem_confirmacao %}
+      <div class="aviso" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+        <div>
+          <strong>Falta de confirmação.</strong>
+          {% if sem_confirmacao|length == 1 %}O pedido de{% else %}Os pedidos de{% endif %}
+          {% for pedido in sem_confirmacao %}{{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}
+          não {% if sem_confirmacao|length == 1 %}tem{% else %}têm{% endif %} mais como reunir as confirmações exigidas.
+          {% if ainda_seguem %}
+            Atenção:
+            {% for pedido in ainda_seguem %}o pedido de {{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}
+            ainda pode seguir e também é encerrado se você cancelar agora.
+          {% endif %}
+          Uma nova comunicação abre outro caso, com as pessoas de confiança do cadastro vigente naquele momento.
+        </div>
+      </div>
+    {% endif %}
+
+    <h2>O que acontece ao cancelar</h2>
+    {% include "cartorio/_efeitos_do_cancelamento.html" %}
+
+    <div class="cartao">
+      <form method="post">
+        {% csrf_token %}
+        <div class="empilhados">
+          <div>
+            <label for="motivo">Motivo do cancelamento</label>
+            <textarea id="motivo" name="motivo" rows="4" required maxlength="{{ tamanho_maximo }}"
+                      autocomplete="off" aria-describedby="ajuda-motivo">{{ motivo }}</textarea>
+            <p class="ajuda" id="ajuda-motivo">
+              O motivo fica gravado no caso, com o seu nome, e é lido só pela equipe da estrutura.
+              Os beneficiários não leem o motivo.
+            </p>
+          </div>
+
+          <label class="marcar">
+            <input type="checkbox" name="ciente" value="sim" required>
+            <span>
+              Entendo que o cancelamento encerra os pedidos em andamento, fica registrado com o meu nome
+              e não pode ser desfeito.
+            </span>
+          </label>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Cancelar o caso</button>
+          <a class="botao discreto" href="{% url 'caso' caso.codigo %}">Voltar sem cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

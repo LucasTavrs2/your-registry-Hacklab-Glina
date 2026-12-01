@@ -30,6 +30,10 @@ ESPERADO = {
     trilha.ENVIAR_DOCUMENTO: BENEFICIARIO_OU_REPRESENTANTE,
     trilha.RESPONDER_CONFIRMACAO: {papeis.PESSOA_CONFIANCA},
     trilha.EMITIR_PARECER: {papeis.SISTEMA},
+    trilha.LIQUIDAR_SAIDA: {papeis.SISTEMA},
+    trilha.PROVA_DE_VIDA: {papeis.TITULAR},
+    trilha.CADASTRAR_REPRESENTANTE: {papeis.ASSESSOR},
+    trilha.ADIANTAR_RELOGIO: {papeis.ASSESSOR, papeis.ANALISTA},
     papeis.VER_CASOS: set(papeis.EQUIPE),
     papeis.VER_CAIXA_DE_SAIDA: set(papeis.EQUIPE),
     papeis.VER_TRILHA: {papeis.AUDITOR},
@@ -77,7 +81,7 @@ def test_acao_desconhecida_ninguem_faz():
 def test_o_que_e_do_sistema_nenhuma_pessoa_faz():
     do_sistema = [acao for acao, permitidos in papeis.MATRIZ.items() if papeis.SISTEMA in permitidos]
     assert set(do_sistema) == {e.PARECER_PEDE_DOCUMENTOS, e.PARECER_APROVA, e.PARECER_NEGA, e.PRAZO_VENCE,
-                               trilha.EMITIR_PARECER}
+                               trilha.EMITIR_PARECER, trilha.LIQUIDAR_SAIDA}
     for acao in do_sistema:
         assert set(papeis.MATRIZ[acao]) == {papeis.SISTEMA}
 

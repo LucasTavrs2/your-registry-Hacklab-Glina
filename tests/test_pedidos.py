@@ -18,11 +18,15 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 
 from cartorio import estados as e
+from cartorio import prazos, relogio
 from cartorio.cadastro import criar_versao
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import avancar_se_confirmado, responder
-from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
+from cartorio.contestacao import contestar, decidir, vencer_prazos
+from cartorio.models import Beneficiario, Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
 from cartorio.parecer import registrar_revisao
 from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
+from cartorio.saidas import escolher_saida
 from cartorio.verificacao import concluir_envio, enviar_documento
 
 DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
@@ -67,6 +71,18 @@ def _confirmar(c, pedido):
     return avancar_se_confirmado(Pedido.objects.get(pk=pedido.pk))
 
 
+def _vencer_o_prazo(pedido):
+    """Põe o relógio do caso no dia seguinte ao fim do prazo e roda a conferência diária dos prazos.
+
+    Puts the case's clock on the day after the deadline and runs the daily deadline check.
+    """
+    caso = Caso.objects.get(pk=pedido.caso_id)
+    dias = prazos.dias_para_vencer(relogio.hoje(caso), Pedido.objects.get(pk=pedido.pk).contestacao_ate)
+    Caso.objects.filter(pk=caso.pk).update(dias_adiantados=caso.dias_adiantados + dias)
+    vencer_prazos(caso)
+    return Pedido.objects.get(pk=pedido.pk)
+
+
 def _avancar(c, pedido, ate):
     """Leva um pedido recém-criado até o estado pedido, pelo caminho sem pendências.
 
@@ -89,10 +105,10 @@ def _avancar(c, pedido, ate):
     pedido = _confirmar(c, pedido)
     if ate == e.PRAZO_CONTESTACAO:
         return pedido
-    pedido = executar(pedido, e.PRAZO_VENCE)
+    pedido = _vencer_o_prazo(pedido)
     if ate == e.AGUARDANDO_ESCOLHA:
         return pedido
-    pedido = executar(pedido, e.ESCOLHER_SAIDA, responsavel)
+    pedido = escolher_saida(pedido, responsavel, "portabilidade")
     if ate == e.EXECUTADO:
         return pedido
     raise AssertionError(f"Estado fora do caminho sem pendências: {ate}")
@@ -114,7 +130,7 @@ def _clara_em_parecer(c):
 
 def _em_revisao_humana(c):
     pedido = _avancar(c, c.marina, e.PRAZO_CONTESTACAO)
-    return executar(pedido, e.CONTESTAR, c.p["bruno"], detalhe="Percentual em disputa")
+    return contestar(pedido, c.p["bruno"], "Percentual em disputa")
 
 
 def _historico(pedido):
@@ -220,8 +236,9 @@ def test_transicao_07_parecer_aprova_e_abre_o_prazo_de_contestacao(cenario):
 
 
 def test_transicao_08_parecer_nega_e_encerra_o_pedido(cenario):
-    # Sofia mora em Costa Nova, que ainda não tem arquivo de regra: o motor nega.
-    # Sofia lives in Costa Nova, which has no rule file yet: the engine denies.
+    # A Sofia passa a morar em um país fictício que nunca tem arquivo de regra: o motor nega.
+    # Sofia now lives in a fictional country that never has a rule file: the engine denies.
+    Beneficiario.objects.filter(nome="Sofia Mendes").update(pais="NRT")
     caso = abrir_caso(cenario.p["alvaro"], comunicado_por=cenario.p["renato"])
     sofia = caso.pedidos.get(beneficiario__nome="Sofia Mendes")
     sofia = executar(sofia, e.INICIAR_VERIFICACAO, cenario.p["sofia"])
@@ -245,44 +262,46 @@ def test_transicao_09_outro_beneficiario_contesta_dentro_do_prazo(cenario):
 
 def test_transicao_09_assessor_tambem_pode_contestar(cenario):
     pedido = _avancar(cenario, cenario.marina, e.PRAZO_CONTESTACAO)
-    pedido = executar(pedido, e.CONTESTAR, cenario.p["renato"])
+    pedido = contestar(pedido, cenario.p["renato"], "Documento em dúvida")
     assert pedido.estado == e.REVISAO_HUMANA
 
 
 def test_transicao_10_prazo_vence_sem_contestacao(cenario):
     pedido = _avancar(cenario, cenario.marina, e.PRAZO_CONTESTACAO)
-    pedido = executar(pedido, e.PRAZO_VENCE)
+    pedido = _vencer_o_prazo(pedido)
     assert pedido.estado == e.AGUARDANDO_ESCOLHA
+    registro = pedido.transicoes.last()
+    assert (registro.numero, registro.autor) == (10, None)
 
 
 def test_transicao_11_analista_rejeita_a_contestacao(cenario):
     pedido = _em_revisao_humana(cenario)
-    pedido = executar(pedido, e.REJEITAR_CONTESTACAO, cenario.p["julia"])
+    pedido = decidir(pedido, cenario.p["julia"], aceita=False, justificativa="O cadastro vigente confirma o percentual")
     assert pedido.estado == e.AGUARDANDO_ESCOLHA
 
 
 def test_transicao_12_analista_aceita_a_contestacao_e_encerra(cenario):
     pedido = _em_revisao_humana(cenario)
-    pedido = executar(pedido, e.ACEITAR_CONTESTACAO, cenario.p["julia"])
+    pedido = decidir(pedido, cenario.p["julia"], aceita=True, justificativa="Documento de identidade vencido")
     assert pedido.estado == e.ENCERRADO
 
 
 def test_transicao_13_beneficiario_escolhe_a_saida_e_so_executa_uma_vez(cenario):
     pedido = _avancar(cenario, cenario.marina, e.AGUARDANDO_ESCOLHA)
-    pedido = executar(pedido, e.ESCOLHER_SAIDA, cenario.p["marina"], detalhe="portabilidade")
+    pedido = escolher_saida(pedido, cenario.p["marina"], "portabilidade")
     assert pedido.estado == e.EXECUTADO
     assert _historico(pedido) == [1, 2, 3, 4, 7, 10, 13]
 
     # A segunda tentativa é rejeitada e não deixa rastro de execução dupla.
     # The second attempt is rejected and leaves no trace of a double execution.
     with pytest.raises(e.TransicaoInvalida):
-        executar(pedido, e.ESCOLHER_SAIDA, cenario.p["marina"], detalhe="resgate")
+        escolher_saida(pedido, cenario.p["marina"], "resgate")
     assert _historico(pedido) == [1, 2, 3, 4, 7, 10, 13]
 
 
 def test_transicao_14_titular_cancela_o_caso_e_encerra_os_pedidos(cenario):
     _avancar(cenario, cenario.marina, e.AGUARDANDO_CONFIRMACOES)
-    caso = cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva: prova de vida apresentada")
+    caso = cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva: prova de vida apresentada")
 
     assert caso.cancelado_em is not None
     assert caso.cancelado_por == cenario.p["helena"]
@@ -338,7 +357,7 @@ def test_banco_recusa_segundo_caso_aberto_mesmo_sem_passar_pela_funcao(cenario):
 
 
 def test_depois_do_cancelamento_pode_haver_um_caso_novo(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     novo = abrir_caso(cenario.p["helena"], comunicado_por=cenario.p["renato"])
     assert novo.pk != cenario.caso.pk
     assert novo.pedidos.count() == 2
@@ -353,6 +372,7 @@ def test_alterar_o_cadastro_depois_nao_muda_o_caso(cenario):
              "percentual": Decimal("100"), "usuario": cenario.p["marina"]},
         ],
         pessoas_confianca=[cenario.p["otavio"], cenario.p["livia"], cenario.p["sergio"]],
+        motivo="Revogação da indicação do Caio",
     )
     caso = Caso.objects.get(pk=cenario.caso.pk)
     assert caso.versao.numero == 2
@@ -438,7 +458,7 @@ def test_acao_fora_de_hora_e_rejeitada_e_nao_muda_nada(cenario):
 
 
 def test_pedido_encerrado_nao_aceita_mais_nenhuma_acao(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     assert _estado(cenario.marina) == e.ENCERRADO
     for acao, _ in e.ACOES:
         if acao in (e.COMUNICAR_EVENTO, e.CANCELAR_CASO):
@@ -486,7 +506,7 @@ def test_cancelamento_nao_desfaz_pedido_ja_executado(cenario):
 
 
 def test_caso_nao_e_cancelado_duas_vezes(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     with pytest.raises(CondicaoNaoAtendida):
         cancelar_caso(cenario.caso, cenario.p["helena"], "De novo")
 

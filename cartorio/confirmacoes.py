@@ -1,20 +1,21 @@
 """Confirmação do evento pelas pessoas de confiança (RF4).
 
 Cada pessoa indicada pelo titular responde uma vez: confirma ou não confirma.
-Quando o caso reúne as confirmações que a regra exige (duas de três, em Alvor
-e em Brisa), os pedidos que aguardavam seguem para o parecer.
+Quando o caso reúne as confirmações que a regra de um pedido exige (o número
+vem do arquivo de regra do país), esse pedido segue para o parecer.
 
 Confirmation of the event by the trusted people (RF4).
 
 Each person named by the holder answers once: confirms or does not confirm.
-When the case gathers the confirmations the rule requires (two out of three,
-in Alvor and in Brisa), the requests that were waiting move on to the opinion.
+When the case gathers the confirmations a request's rule requires (the number
+comes from the country's rule file), that request moves on to the opinion.
 """
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from cartorio import estados, papeis, trilha
 from cartorio.auditoria import registrar
+from cartorio.confianca import confirmacao_ainda_possivel
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao
 from cartorio.parecer import emitir_parecer
@@ -55,6 +56,59 @@ def situacao_das_confirmacoes(caso):
         {"pessoa": indicada.usuario, "resposta": respostas.get(indicada.usuario_id)}
         for indicada in caso.versao.pessoas_confianca.select_related("usuario")
     ]
+
+
+# Estados em que o pedido ainda depende das confirmações das pessoas de confiança.
+# States in which the request still depends on the trusted people's confirmations.
+ANTES_DA_CONFIRMACAO = (estados.EVENTO_COMUNICADO, estados.EM_VERIFICACAO, estados.AGUARDANDO_CONFIRMACOES)
+
+
+def pedidos_sem_confirmacao_possivel(caso):
+    """Pedidos do caso que não têm mais como reunir as confirmações que a regra exige (RF13).
+
+    Acontece quando pessoas de confiança demais responderam "não confirmo".
+    As pessoas são as da versão do cadastro usada no caso: trocar pessoas no
+    cadastro depois não muda esta conta. Caso cancelado devolve lista vazia.
+
+    O que a equipe faz está em docs/estados.md: a analista cancela o caso,
+    com motivo. A equipe não indica outras pessoas no lugar das que o titular escolheu.
+
+    Requests of the case that can no longer gather the confirmations the rule requires (RF13).
+
+    It happens when too many trusted people answered "não confirmo". The
+    people are those of the registration version used by the case: replacing
+    people in the registration afterwards does not change this count. A
+    cancelled case returns an empty list.
+
+    What the staff do is in docs/estados.md: the analyst cancels the case,
+    with a reason. The staff do not name other people in place of those the holder chose.
+    """
+    if caso.cancelado_em is not None:
+        return []
+    indicadas = caso.versao.pessoas_confianca.count()
+    negativas = caso.confirmacoes.filter(confirma=False).count()
+    parados = []
+    for pedido in caso.pedidos.select_related("beneficiario", "caso__titular").order_by("id"):
+        if pedido.estado not in ANTES_DA_CONFIRMACAO:
+            continue
+        minimo = minimo_de_confirmacoes(pedido)
+        if minimo is not None and not confirmacao_ainda_possivel(indicadas, negativas, minimo[0]):
+            parados.append(pedido)
+    return parados
+
+
+def casos_sem_confirmacao_possivel():
+    """Casos em aberto com pelo menos um pedido que não pode mais ser confirmado: a lista que a analista vê no painel.
+
+    Open cases with at least one request that can no longer be confirmed: the list the analyst sees on the dashboard.
+    """
+    candidatos = (
+        Caso.objects.filter(cancelado_em__isnull=True, confirmacoes__confirma=False)
+        .select_related("titular", "versao")
+        .distinct()
+        .order_by("id")
+    )
+    return [caso for caso in candidatos if pedidos_sem_confirmacao_possivel(caso)]
 
 
 def avancar_se_confirmado(pedido):
@@ -109,7 +163,7 @@ def responder(caso, pessoa, confirma, observacao=""):
     # já enxerga a primeira na hora de contar.
     # Locks the case: two simultaneous answers queue up, and the second one
     # already sees the first when counting.
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
 
     if not e_pessoa_de_confianca(travado, pessoa):
         raise PermissionDenied("Este perfil não foi indicado como pessoa de confiança neste caso.")
@@ -125,7 +179,7 @@ def responder(caso, pessoa, confirma, observacao=""):
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
-    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+    pedidos = list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
 
     resposta = Confirmacao.objects.create(
         caso=travado, pessoa=pessoa, confirma=bool(confirma), observacao=observacao.strip())

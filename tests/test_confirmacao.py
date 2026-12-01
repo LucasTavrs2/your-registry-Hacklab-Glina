@@ -10,10 +10,11 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from cartorio import estados as e
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import casos_aguardando_resposta, responder
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Confirmacao, Mensagem, Pedido, Usuario
-from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, cancelar_caso, executar
+from cartorio.pedidos import CondicaoNaoAtendida, abrir_caso, executar
 from cartorio.verificacao import concluir_envio, enviar_documento
 
 DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
@@ -162,7 +163,7 @@ def test_so_pessoa_de_confianca_do_caso_responde(cenario, quem):
 
 
 def test_caso_cancelado_nao_aceita_resposta(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     with pytest.raises(CondicaoNaoAtendida):
         responder(cenario.caso, cenario.p["otavio"], confirma=True)
     assert Confirmacao.objects.count() == 0

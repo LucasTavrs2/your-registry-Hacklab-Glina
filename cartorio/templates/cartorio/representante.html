@@ -1,0 +1,79 @@
+{% extends "cartorio/base.html" %}
+
+{# RF14: o assessor cadastra o representante local ou legal de um pedido parado em parecer. #}
+{# RF14: the advisor registers the local or legal representative of a request stopped at the opinion stage. #}
+
+{% block titulo %}Cadastrar o {{ falta.nome }} de {{ pedido.beneficiario.nome }} - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <nav aria-label="Você está em">
+    <ol class="migalhas">
+      <li><a href="{% url 'casos' %}">Casos</a></li>
+      <li><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg><a href="{% url 'caso' caso.codigo %}"><span class="num" translate="no">{{ caso.codigo }}</span></a></li>
+      <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Representante</li>
+    </ol>
+  </nav>
+  <h1>Cadastrar o {{ falta.nome }} de {{ pedido.beneficiario.nome }}</h1>
+  <p class="lead">
+    {% if falta.tipo == "legal" %}
+      {{ pedido.beneficiario.nome }} é menor de idade e foi indicado sem representante legal.
+      A regra manda a posição ficar com o representante, que age em nome do beneficiário.
+    {% else %}
+      {{ pedido.beneficiario.nome }} mora em um país de recebimento indireto.
+      A regra manda a posição ficar com um representante local, em nome do beneficiário.
+    {% endif %}
+  </p>
+  <p class="ajuda">Regra que exige o representante: <span class="selo selo-contorno">{{ falta.regra }}</span></p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="formulario">
+    {% if erro %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    <h2>O que acontece ao cadastrar</h2>
+    <ul class="lista">
+      <li>O motor de regras avalia o pedido de novo. Sem outra pendência, o pedido sai de "Em parecer".</li>
+      <li>O representante passa a responder pelo pedido e recebe um aviso na caixa de saída.</li>
+      <li>O cadastro fica na trilha de auditoria, com o seu nome, e não pode ser alterado.</li>
+    </ul>
+
+    <div class="cartao">
+      <form method="post">
+        {% csrf_token %}
+        <div class="empilhados">
+          <div>
+            <label for="representante">Quem vai ser o {{ falta.nome }}</label>
+            <select id="representante" name="representante" required aria-describedby="ajuda-representante">
+              <option value="">Escolha</option>
+              {% for opcao in opcoes %}
+                <option value="{{ opcao.pk }}"{% if escolhido == opcao.pk|stringformat:"s" %} selected{% endif %}>{{ opcao.get_full_name }}</option>
+              {% endfor %}
+            </select>
+            <p class="ajuda" id="ajuda-representante">
+              Só aparecem os perfis com o papel de representante. Quem vai receber não se indica sozinho:
+              por isso o cadastro é feito pelo assessor.
+            </p>
+          </div>
+
+          <label class="marcar">
+            <input type="checkbox" name="ciente" value="sim" required>
+            <span>
+              Declaro que conferi o documento de representação. Neste protótipo a conferência é simulada:
+              nenhum documento é recebido.
+            </span>
+          </label>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Cadastrar o representante</button>
+          <a class="botao discreto" href="{% url 'caso' caso.codigo %}">Voltar sem cadastrar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

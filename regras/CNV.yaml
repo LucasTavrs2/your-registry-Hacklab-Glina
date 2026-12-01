@@ -1,0 +1,60 @@
+# FICTÍCIO - regra inventada para o Hacklab Glina 2026, Desafio 6.
+# Não descreve a lei de nenhum país real.
+# FICTIONAL - rule made up for Hacklab Glina 2026, Challenge 6.
+# It does not describe the law of any real country.
+pais: CNV
+nome: Costa Nova
+versao: "1.0"
+vigencia_inicio: "2026-01-01"
+ficticio: true
+
+# item 1 - documentos exigidos
+# item 1 - required documents
+documentos_exigidos:
+  - atestado_obito
+  - documento_identidade
+  - prova_facial
+
+# item 2 - confirmações de pessoas de confiança (de um total de 3)
+# item 2 - confirmations from trusted people (out of 3)
+confirmacoes_minimas: 3
+
+# item 3 - revisão de analista
+# item 3 - analyst review
+exige_revisao_analista: false
+
+# item 4 - prazo de contestação, em dias
+# item 4 - dispute period, in days
+prazo_contestacao_dias: 60
+
+# item 5 - recebimento: direto | indireto (indireto exige representante local)
+# item 5 - receipt: direto (direct) | indireto (indirect, needs a local representative)
+recebimento: direto
+
+# item 6 - maioridade
+# item 6 - age of majority
+maioridade: 21
+
+# item 7 - beneficiário menor
+# item 7 - underage beneficiary
+menor:
+  exige_representante: true
+  saidas_permitidas:
+    - portabilidade
+
+# item 8 - saídas para adulto. Costa Nova não permite o resgate: só a portabilidade.
+# item 8 - exits for adults. Costa Nova does not allow redemption: portability only.
+saidas_adulto:
+  - portabilidade
+
+# item 9 - penalidade de resgate, por meses desde o aporte.
+# Só se aplica quando Costa Nova é o país da estrutura e a outra regra permite o resgate. ate_meses: null = sem limite.
+# item 9 - redemption penalty, by months since the deposit.
+# It only applies when Costa Nova is the structure country and the other rule allows redemption. ate_meses: null = no upper limit.
+penalidade_resgate:
+  - ate_meses: 12
+    taxa: 0.10
+  - ate_meses: 24
+    taxa: 0.04
+  - ate_meses: null
+    taxa: 0.0

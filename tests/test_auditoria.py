@@ -23,9 +23,10 @@ from django.urls import reverse
 from cartorio import estados as e
 from cartorio import trilha
 from cartorio.auditoria import importar_historico, registrar, verificar
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import responder
-from cartorio.models import Pedido, RegistroAuditoria, RegistroTransicao, Usuario
-from cartorio.pedidos import abrir_caso, cancelar_caso, executar
+from cartorio.models import Beneficiario, Pedido, RegistroAuditoria, RegistroTransicao, Usuario
+from cartorio.pedidos import abrir_caso, executar
 from cartorio.verificacao import concluir_envio, enviar_documento
 
 DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
@@ -133,7 +134,7 @@ def test_transicao_do_sistema_fica_sem_ator_e_com_o_papel_sistema(aprovado):
 
 
 def test_cancelar_o_caso_grava_um_registro_por_pedido_em_andamento(duarte):
-    cancelar_caso(duarte.caso, duarte.p["helena"], "Comunicação feita por engano")
+    cancelar_com_prova_de_vida(duarte.caso, duarte.p["helena"], "Comunicação feita por engano")
     registros = RegistroAuditoria.objects.filter(acao=e.CANCELAR_CASO)
     assert registros.count() == 2
     assert {registro.papel for registro in registros} == {"titular"}
@@ -142,6 +143,9 @@ def test_cancelar_o_caso_grava_um_registro_por_pedido_em_andamento(duarte):
 
 
 def test_a_versao_da_regra_junta_o_pais_da_estrutura_e_o_do_beneficiario(perfis):
+    # A Sofia passa a morar em um país fictício que nunca tem arquivo de regra.
+    # Sofia now lives in a fictional country that never has a rule file.
+    Beneficiario.objects.filter(nome="Sofia Mendes").update(pais="NRT")
     caso = abrir_caso(perfis["alvaro"], comunicado_por=perfis["renato"])
     versoes = {
         registro.pedido.beneficiario.nome: registro.versao_regra
@@ -149,8 +153,8 @@ def test_a_versao_da_regra_junta_o_pais_da_estrutura_e_o_do_beneficiario(perfis)
     }
     assert versoes["Clara Mendes"] == "ALV v1.0, BRI v1.0"
     assert versoes["Tiago Mendes"] == "ALV v1.0"
-    # Costa Nova ainda não tem arquivo de regra: só a regra da estrutura aparece.
-    # Costa Nova has no rule file yet: only the structure's rule shows up.
+    # País sem arquivo de regra: só a regra da estrutura aparece.
+    # Country with no rule file: only the structure's rule shows up.
     assert versoes["Sofia Mendes"] == "ALV v1.0"
 
 
