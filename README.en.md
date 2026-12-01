@@ -199,6 +199,6 @@ infrastructure. No product code was written before November 28, 9 a.m.
 
 ## Team, credits and license
 
-- Team: Lucas Tavares, Pablo Darma, (to be completed).
+- Team: Lucas Tavares and Pablo Darma.
 - License: [MIT](LICENSE).
 - The character Lina and the Hacklab Glina brand belong to Glina.
