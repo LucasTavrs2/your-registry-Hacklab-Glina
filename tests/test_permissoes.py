@@ -23,6 +23,7 @@ from cartorio import estados as e
 from cartorio import papeis, trilha
 from cartorio.auditoria import verificar
 from cartorio.cadastro import criar_versao, versao_vigente
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import responder
 from cartorio.contestacao import vencer_prazos
 from cartorio.models import (
@@ -240,7 +241,7 @@ def test_cada_papel_faz_a_propria_acao(duarte):
 
 
 def test_titular_cancela_o_proprio_caso(duarte):
-    assert cancelar_caso(duarte.caso, duarte.p["helena"], "Estou viva").cancelado_em is not None
+    assert cancelar_com_prova_de_vida(duarte.caso, duarte.p["helena"], "Estou viva").cancelado_em is not None
     assert _estado(duarte.marina) == e.ENCERRADO
 
 

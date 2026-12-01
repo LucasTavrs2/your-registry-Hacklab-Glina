@@ -39,6 +39,7 @@ from cartorio.models import (
     Pedido,
     PessoaConfianca,
     Posicao,
+    ProvaDeVida,
     RegistroAuditoria,
     RegistroTransicao,
     RevisaoAnalista,
@@ -51,6 +52,7 @@ from cartorio.models import (
 MODELOS_APAGADOS = (
     RegistroAuditoria,
     Saida,
+    ProvaDeVida,
     DecisaoContestacao,
     Contestacao,
     Parecer,

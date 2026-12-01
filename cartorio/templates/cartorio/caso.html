@@ -37,7 +37,14 @@
   {% else %}
     <h1>Seu aviso</h1>
     <p class="lead">
-      {% if evento_confirmado %}
+      {# RF12: caso cancelado. A página diz o que aconteceu com os pedidos, mas não o motivo nem quem cancelou. #}
+      {# RF12: cancelled case. The page says what happened to the requests, but not the reason or who cancelled. #}
+      {% if caso.cancelado_em %}
+        O caso aberto com a comunicação do falecimento de {{ caso.titular.get_full_name }} foi cancelado em
+        <time class="num" datetime="{{ caso.cancelado_em|date:'c' }}">{{ caso.cancelado_em|date:"d/m/Y" }}</time>.
+        Os pedidos que estavam em andamento foram encerrados. Um pedido já executado não muda.
+        Esta página não informa o motivo do cancelamento: se tiver dúvidas, procure o assessor.
+      {% elif evento_confirmado %}
         Recebemos a comunicação de que {{ caso.titular.get_full_name }} faleceu, e as pessoas
         que {{ caso.titular.first_name }} indicou confirmaram a informação.
         Sentimos muito pela sua perda. Abaixo está o andamento do seu pedido.
@@ -314,7 +321,9 @@
                           <td>{{ registro.nome_de }}</td>
                           <td>{{ registro.nome_para }}</td>
                           <td>{{ registro.nome_acao }}</td>
-                          <td>{% if da_equipe %}{{ registro.nome_autor }}{% else %}{{ registro.papel_autor }}{% endif %}</td>
+                          {# RF12: fora da equipe, a linha do cancelamento não diz quem cancelou, porque isso já contaria o motivo. #}
+                          {# RF12: outside the staff, the cancellation row does not say who cancelled, because that would already tell the reason. #}
+                          <td>{% if da_equipe %}{{ registro.nome_autor }}{% elif registro.acao == "cancelar_caso" %}Não informado{% else %}{{ registro.papel_autor }}{% endif %}</td>
                         </tr>
                       {% endfor %}
                     </tbody>
@@ -398,7 +407,12 @@
             </div>
             <div>
               <dt>Cadastro usado</dt>
-              <dd>Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado</dd>
+              <dd>
+                Versão {{ caso.versao.numero }}, a vigente quando o evento foi comunicado{% if versao_atual and versao_atual.numero != caso.versao.numero %}.
+                O titular alterou o cadastro depois, em
+                <span class="num">{{ versao_atual.criada_em|date:"d/m/Y H:i" }}</span> (versão {{ versao_atual.numero }}).
+                O caso continua com a versão {{ caso.versao.numero }}{% endif %}
+              </dd>
             </div>
             <div>
               <dt>Instruções do titular</dt>
@@ -408,14 +422,44 @@
               <dt>Situação</dt>
               <dd>
                 {% if caso.cancelado_em %}
-                  Cancelado em {{ caso.cancelado_em|date:"d/m/Y H:i" }}: {{ caso.motivo_cancelamento }}
+                  Cancelado em <span class="num">{{ caso.cancelado_em|date:"d/m/Y H:i" }}</span>{% if caso.cancelado_por %}
+                  por {{ caso.cancelado_por.get_full_name }} ({{ caso.cancelado_por.get_papel_display }}){% endif %}
                 {% else %}
                   Em aberto
                 {% endif %}
               </dd>
             </div>
+            {% if caso.cancelado_em %}
+              <div>
+                <dt>Motivo do cancelamento</dt>
+                <dd>{{ caso.motivo_cancelamento }}</dd>
+              </div>
+            {% endif %}
+            {% if prova_de_vida %}
+              <div>
+                <dt>Prova de vida</dt>
+                <dd>
+                  Feita por {{ prova_de_vida.titular.get_full_name }} em
+                  <span class="num">{{ prova_de_vida.registrada_em|date:"d/m/Y H:i" }}</span>
+                  <span class="selo selo-andamento">Simulada</span>
+                </dd>
+              </div>
+            {% endif %}
           </dl>
         </section>
+
+        {# RF12: a analista cancela o caso, com motivo. O titular cancela pela página da prova de vida. #}
+        {# RF12: the analyst cancels the case, with a reason. The holder cancels through the proof-of-life page. #}
+        {% if pode_cancelar %}
+          <section class="cartao" aria-labelledby="cancelar-o-caso">
+            <h2 id="cancelar-o-caso">Cancelar o caso</h2>
+            <p>
+              Use quando a comunicação do falecimento não se sustenta. O cancelamento encerra os pedidos
+              em andamento e não pode ser desfeito.
+            </p>
+            <a class="botao secundario justo" href="{% url 'caso_cancelar' caso.codigo %}">Cancelar este caso</a>
+          </section>
+        {% endif %}
 
         {# Relógio de teste: só em modo de demonstração. Adianta o "hoje" do caso para um prazo vencer sem esperar. #}
         {# Test clock: demo mode only. It moves the case's "today" forward so a deadline expires without waiting. #}

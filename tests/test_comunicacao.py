@@ -92,6 +92,7 @@ def test_beneficiario_sem_perfil_fica_sem_destinatario(perfis):
              "percentual": Decimal("100")},
         ],
         pessoas_confianca=[perfis["otavio"], perfis["livia"], perfis["sergio"]],
+        motivo="Revogação das indicações dos filhos",
     )
     caso = abrir_caso(perfis["helena"], comunicado_por=perfis["renato"])
     mensagem = Mensagem.objects.get(caso=caso, tipo=Mensagem.Tipo.AVISO_BENEFICIARIO)
@@ -285,10 +286,19 @@ def test_equipe_ve_o_caso_inteiro(client, perfis, caso):
         assert "Começar a prova de identidade" not in pagina
 
 
-@pytest.mark.parametrize("quem", ["tiago", "otavio", "helena", "alvaro"])
+@pytest.mark.parametrize("quem", ["tiago", "otavio", "alvaro"])
 def test_quem_nao_tem_vinculo_recebe_nao_encontrado(client, perfis, caso, quem):
     client.force_login(perfis[quem])
     assert client.get(reverse("caso", args=[caso.codigo])).status_code == 404
+
+
+def test_titular_do_caso_e_levado_para_a_prova_de_vida(client, perfis, caso):
+    # A titular não vê os pedidos: a página dela no caso é a da prova de vida.
+    # The holder does not see the requests: her page in the case is the proof-of-life one.
+    client.force_login(perfis["helena"])
+    resposta = client.get(reverse("caso", args=[caso.codigo]))
+    assert resposta.status_code == 302
+    assert resposta.url == reverse("prova_de_vida", args=[caso.codigo])
 
 
 def test_pagina_do_caso_exige_login(client, perfis, caso):

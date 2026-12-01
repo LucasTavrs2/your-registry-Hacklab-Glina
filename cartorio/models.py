@@ -366,6 +366,7 @@ class Mensagem(RegistroImutavel):
     class Tipo(models.TextChoices):
         AVISO_BENEFICIARIO = "aviso_beneficiario", "Aviso ao beneficiário"
         PEDIDO_CONFIRMACAO = "pedido_confirmacao", "Pedido de confirmação"
+        CASO_CANCELADO = "caso_cancelado", "Aviso de caso cancelado"
 
     caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="mensagens")
     pedido = models.ForeignKey(
@@ -531,6 +532,32 @@ class DecisaoContestacao(RegistroImutavel):
     def __str__(self):
         resultado = "aceita" if self.aceita else "rejeitada"
         return f"Contestação {resultado}: pedido de {self.contestacao.pedido.beneficiario.nome}"
+
+
+class ProvaDeVida(RegistroImutavel):
+    """Prova de vida do titular em um caso aberto em nome dele (RF12).
+
+    É SIMULADA: o protótipo não confere rosto nem documento. O registro guarda
+    só quem fez a prova, em qual caso e quando. Sem ele, o titular não cancela
+    o caso (ver cartorio/pedidos.py). Cada caso recebe no máximo uma prova.
+
+    The holder's proof of life in a case opened in their name (RF12).
+
+    It is SIMULATED: the prototype checks no face and no document. The record
+    keeps only who gave the proof, in which case and when. Without it, the
+    holder cannot cancel the case (see cartorio/pedidos.py). Each case gets
+    at most one proof.
+    """
+
+    caso = models.OneToOneField(Caso, on_delete=models.PROTECT, related_name="prova_de_vida")
+    titular = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    registrada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"Prova de vida de {self.titular.get_full_name()} no {self.caso.codigo}"
 
 
 def gerar_protocolo_da_saida():

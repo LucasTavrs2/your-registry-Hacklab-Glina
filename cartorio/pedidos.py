@@ -8,8 +8,8 @@ gravada no histórico do pedido e na trilha de auditoria (ver
 cartorio/auditoria.py).
 
 As condições de cada transição também ficam aqui: as confirmações exigidas, o
-parecer do motor de regras, o prazo de contestação (RF10) e as saídas que o
-parecer permite (RF11).
+parecer do motor de regras, o prazo de contestação (RF10), as saídas que o
+parecer permite (RF11) e a prova de vida do titular que cancela o caso (RF12).
 
 Progress of cases and requests (RF7).
 
@@ -21,8 +21,8 @@ history and to the
 audit trail (see cartorio/auditoria.py).
 
 The conditions of each transition live here too: the required confirmations,
-the rules engine's opinion, the contestation deadline (RF10) and the exits
-the opinion allows (RF11).
+the rules engine's opinion, the contestation deadline (RF10), the exits the
+opinion allows (RF11) and the proof of life of a holder cancelling the case (RF12).
 """
 import unicodedata
 
@@ -35,7 +35,11 @@ from cartorio import estados, papeis, prazos, relogio
 from cartorio.auditoria import registrar_transicao
 from cartorio.cadastro import versao_vigente
 from cartorio.exigencias import minimo_de_confirmacoes
-from cartorio.mensagens import registrar_avisos, registrar_pedidos_de_confirmacao
+from cartorio.mensagens import (
+    registrar_avisos,
+    registrar_avisos_de_cancelamento,
+    registrar_pedidos_de_confirmacao,
+)
 from cartorio.models import (
     Caso,
     Confirmacao,
@@ -43,10 +47,15 @@ from cartorio.models import (
     DecisaoContestacao,
     Parecer,
     Pedido,
+    ProvaDeVida,
     RegistroTransicao,
     Saida,
     Usuario,
 )
+
+# Tamanho máximo do motivo de um cancelamento.
+# Maximum length of a cancellation reason.
+TAMANHO_MAXIMO_DO_MOTIVO = 2000
 
 # Decisão que o motor precisa ter dado para cada transição do sistema.
 # Decision the engine must have given for each system transition.
@@ -558,17 +567,36 @@ def executar(pedido, acao, autor=None, detalhe=""):
     return _aplicar(pedido, acao, autor, detalhe)
 
 
+def _exigir_prova_de_vida(caso):
+    """Condição da transição 14 quando quem cancela é o titular: a prova de vida está gravada.
+
+    Quem grava é cartorio/cancelamento.py. Nem uma chamada direta cancela o
+    caso em nome do titular sem a prova registrada.
+
+    Condition of transition 14 when the holder is the one cancelling: the proof of life is stored.
+
+    cartorio/cancelamento.py stores it. Not even a direct call cancels the
+    case on the holder's behalf without the recorded proof.
+    """
+    if not ProvaDeVida.objects.filter(caso_id=caso.pk, titular_id=caso.titular_id).exists():
+        raise CondicaoNaoAtendida("O titular só cancela o caso depois de fazer a prova de vida.")
+
+
 @transaction.atomic
 def cancelar_caso(caso, autor, motivo):
     """Transição 14: cancela o caso e encerra todos os pedidos em andamento.
 
-    Quem cancela é o titular do caso ou o analista. Pedido já executado ou
-    encerrado não é alterado.
+    Quem cancela é o titular do caso, depois da prova de vida, ou o analista.
+    Os dois informam o motivo. Pedido já executado ou encerrado não é
+    alterado. Na mesma operação, grava na caixa de saída o aviso de
+    cancelamento de cada pedido encerrado, sem o motivo.
 
     Transition 14: cancels the case and closes every ongoing request.
 
-    The case is cancelled by its holder or by the analyst. A request that was
-    already executed or closed is left untouched.
+    The case is cancelled by its holder, after the proof of life, or by the
+    analyst. Both give the reason. A request that was already executed or
+    closed is left untouched. In the same operation, it stores in the outbox
+    the cancellation notice of each closed request, without the reason.
     """
     travado = Caso.objects.select_for_update().get(pk=caso.pk)
 
@@ -578,8 +606,13 @@ def cancelar_caso(caso, autor, motivo):
     motivo = motivo.strip()
     if not motivo:
         raise CondicaoNaoAtendida("Informe o motivo do cancelamento.")
+    if len(motivo) > TAMANHO_MAXIMO_DO_MOTIVO:
+        raise CondicaoNaoAtendida(
+            f"O motivo do cancelamento pode ter até {TAMANHO_MAXIMO_DO_MOTIVO} caracteres.")
     if travado.cancelado_em is not None:
         raise CondicaoNaoAtendida("Este caso já foi cancelado.")
+    if autor.pk == travado.titular_id:
+        _exigir_prova_de_vida(travado)
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
@@ -594,4 +627,5 @@ def cancelar_caso(caso, autor, motivo):
     travado.cancelado_por = autor
     travado.motivo_cancelamento = motivo
     travado.save(update_fields=["cancelado_em", "cancelado_por", "motivo_cancelamento"])
+    registrar_avisos_de_cancelamento(travado, em_andamento)
     return travado

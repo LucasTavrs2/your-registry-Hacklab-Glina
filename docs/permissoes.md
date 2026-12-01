@@ -31,6 +31,7 @@ divergir da tabela de estados.
 | Responder ao pedido de confirmação |  |  |  | sim |  |  |  |  |
 | Emitir parecer |  |  |  |  |  |  |  | sim |
 | Liquidar a saída (simulado) |  |  |  |  |  |  |  | sim |
+| Fazer a prova de vida (simulada) | sim |  |  |  |  |  |  |  |
 | Adiantar o relógio de teste (simulado) |  |  |  |  | sim | sim |  |  |
 | Ver todos os casos |  |  |  |  | sim | sim | sim |  |
 | Ver a caixa de saída simulada |  |  |  |  | sim | sim | sim |  |
@@ -54,7 +55,8 @@ caso, conferido em `cartorio/pedidos.py`:
   do prazo. Um representante de dois beneficiários do mesmo caso não contesta
   o pedido pelo qual responde.
 - Pessoa de confiança só responde nos casos de quem a indicou.
-- O titular só cancela o próprio caso e só altera o próprio cadastro.
+- O titular só cancela o próprio caso, depois da prova de vida, e só altera
+  o próprio cadastro. A analista cancela qualquer caso, com motivo.
 - Assessor, analista e auditor acompanham todos os casos.
 
 As duas conferências valem juntas. Um vínculo gravado com o papel errado, por

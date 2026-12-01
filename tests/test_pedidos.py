@@ -20,6 +20,7 @@ from django.db import IntegrityError, transaction
 from cartorio import estados as e
 from cartorio import prazos, relogio
 from cartorio.cadastro import criar_versao
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import avancar_se_confirmado, responder
 from cartorio.contestacao import contestar, decidir, vencer_prazos
 from cartorio.models import Caso, Confirmacao, Pedido, RegistroTransicao, Usuario
@@ -299,7 +300,7 @@ def test_transicao_13_beneficiario_escolhe_a_saida_e_so_executa_uma_vez(cenario)
 
 def test_transicao_14_titular_cancela_o_caso_e_encerra_os_pedidos(cenario):
     _avancar(cenario, cenario.marina, e.AGUARDANDO_CONFIRMACOES)
-    caso = cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva: prova de vida apresentada")
+    caso = cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva: prova de vida apresentada")
 
     assert caso.cancelado_em is not None
     assert caso.cancelado_por == cenario.p["helena"]
@@ -355,7 +356,7 @@ def test_banco_recusa_segundo_caso_aberto_mesmo_sem_passar_pela_funcao(cenario):
 
 
 def test_depois_do_cancelamento_pode_haver_um_caso_novo(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     novo = abrir_caso(cenario.p["helena"], comunicado_por=cenario.p["renato"])
     assert novo.pk != cenario.caso.pk
     assert novo.pedidos.count() == 2
@@ -370,6 +371,7 @@ def test_alterar_o_cadastro_depois_nao_muda_o_caso(cenario):
              "percentual": Decimal("100"), "usuario": cenario.p["marina"]},
         ],
         pessoas_confianca=[cenario.p["otavio"], cenario.p["livia"], cenario.p["sergio"]],
+        motivo="Revogação da indicação do Caio",
     )
     caso = Caso.objects.get(pk=cenario.caso.pk)
     assert caso.versao.numero == 2
@@ -455,7 +457,7 @@ def test_acao_fora_de_hora_e_rejeitada_e_nao_muda_nada(cenario):
 
 
 def test_pedido_encerrado_nao_aceita_mais_nenhuma_acao(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     assert _estado(cenario.marina) == e.ENCERRADO
     for acao, _ in e.ACOES:
         if acao in (e.COMUNICAR_EVENTO, e.CANCELAR_CASO):
@@ -503,7 +505,7 @@ def test_cancelamento_nao_desfaz_pedido_ja_executado(cenario):
 
 
 def test_caso_nao_e_cancelado_duas_vezes(cenario):
-    cancelar_caso(cenario.caso, cenario.p["helena"], "Titular viva")
+    cancelar_com_prova_de_vida(cenario.caso, cenario.p["helena"], "Titular viva")
     with pytest.raises(CondicaoNaoAtendida):
         cancelar_caso(cenario.caso, cenario.p["helena"], "De novo")
 

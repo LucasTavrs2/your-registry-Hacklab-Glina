@@ -48,6 +48,10 @@ urlpatterns = [
     # RF11: escolha entre portabilidade e resgate, com a conta.
     # RF11: choice between portability and redemption, with the calculation.
     path("caso/<str:codigo>/pedido/<int:pedido_id>/saida/", views.saida_escolher, name="saida_escolher"),
+    # RF12: prova de vida do titular e cancelamento do caso.
+    # RF12: the holder's proof of life and the cancellation of the case.
+    path("caso/<str:codigo>/prova-de-vida/", views.prova_de_vida, name="prova_de_vida"),
+    path("caso/<str:codigo>/cancelar/", views.caso_cancelar, name="caso_cancelar"),
     # Reinício dos dados fictícios, só em modo de demonstração.
     # Reset of the fictional data, only in demo mode.
     path("reiniciar/", views.reiniciar_demonstracao, name="reiniciar_demonstracao"),

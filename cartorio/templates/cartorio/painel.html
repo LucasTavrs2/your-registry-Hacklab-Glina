@@ -33,6 +33,32 @@
       </div>
     {% endif %}
 
+    {# RF12: o titular com caso aberto em seu nome vê primeiro o caminho da prova de vida. #}
+    {# RF12: a holder with a case open in their name sees the way to the proof of life first. #}
+    {% if em_meu_nome %}
+      <h2>Um caso foi aberto em seu nome</h2>
+      <ul class="opcoes">
+        <li>
+          <div class="opcao sem-rotulo">
+            <div>
+              <h3 class="nome">Comunicação do seu falecimento</h3>
+              <span class="meta">Caso <span class="num" translate="no">{{ em_meu_nome.caso.codigo }}</span>,
+                aberto em <time class="num" datetime="{{ em_meu_nome.caso.comunicado_em|date:'c' }}">{{ em_meu_nome.caso.comunicado_em|date:"d/m/Y" }}</time></span>
+              {% if em_meu_nome.em_andamento %}
+                <p>
+                  Se você está lendo isto, a comunicação está errada.
+                  Faça a prova de vida para cancelar o caso e encerrar os pedidos em andamento.
+                </p>
+              {% else %}
+                <p>Os pedidos deste caso já foram concluídos. Veja o que aconteceu e procure a equipe da estrutura.</p>
+              {% endif %}
+            </div>
+            <a class="botao" href="{% url 'prova_de_vida' em_meu_nome.caso.codigo %}">{% if em_meu_nome.em_andamento %}Fazer a prova de vida{% else %}Ver o caso{% endif %}</a>
+          </div>
+        </li>
+      </ul>
+    {% endif %}
+
     {% if aguardando_resposta %}
       <h2>Aguardando a sua resposta</h2>
       <ul class="opcoes">

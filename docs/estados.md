@@ -24,7 +24,7 @@ estado e ação fora dela é rejeitada, e cada linha tem um teste em
 | 11 | Revisão humana | Aguardando escolha | Rejeitar a contestação | Analista |
 | 12 | Revisão humana | Encerrado | Aceitar a contestação | Analista |
 | 13 | Aguardando escolha | Executado | Escolher portabilidade ou resgate | Responsável pelo pedido |
-| 14 | Qualquer estado em andamento | Encerrado | Cancelar o caso | Titular do caso ou analista |
+| 14 | Qualquer estado em andamento | Encerrado | Cancelar o caso | Titular do caso, depois da prova de vida, ou analista |
 
 ## Quem é quem
 
@@ -56,6 +56,9 @@ A matriz completa de papel e ação, com a separação de funções, está em
 - A linha 9 só acontece dentro do prazo e com o motivo gravado. A linha 10
   só acontece depois do último dia do prazo. As linhas 11 e 12 só acontecem
   com a decisão do analista gravada, com a justificativa.
+- A linha 14 pede o motivo. Feita pelo titular, só acontece com a prova de
+  vida gravada para aquele caso. Ela encerra todos os pedidos em andamento de
+  uma vez e não muda um pedido já executado.
 - Cada transição fica gravada no histórico do pedido, que não pode ser
   editado nem apagado, e na trilha de auditoria com hash encadeado (ver
   [auditoria.md](auditoria.md)).
@@ -171,3 +174,58 @@ e a execução, em `tests/test_saidas.py`.
 A parte do beneficiário é arredondada para baixo, em até quatro casas de
 cota, para a soma das partes nunca passar do total. A penalidade é
 arredondada para o centavo mais próximo.
+
+## Revogação de uma indicação
+
+O titular revoga uma indicação salvando uma versão nova do cadastro sem
+aquela pessoa. Nada é apagado: a versão anterior continua no histórico.
+
+- **Com motivo.** Se a versão nova retira alguém da versão vigente, o motivo
+  é obrigatório. Sem ele, nada é gravado. Mudar só o percentual, o país ou o
+  representante não é revogação, e o motivo é opcional.
+- **Quem é a mesma pessoa.** O beneficiário é reconhecido pelo nome e pela
+  data de nascimento. Mudar um dos dois conta como revogar uma pessoa e
+  indicar outra.
+- **Na tela.** Cada beneficiário da versão vigente tem o link "Revogar a
+  indicação", que abre o formulário já sem a linha dele. O histórico mostra,
+  em cada versão, quem teve a indicação revogada.
+- **Caso em andamento.** A revogação não muda um caso já aberto, que segue
+  com a versão vigente quando o evento foi comunicado. A equipe vê na página
+  do caso que o cadastro mudou depois da comunicação.
+
+A comparação entre as versões está em `cartorio/revogacao.py`, sem banco, e é
+conferida em `tests/test_revogacao.py`.
+
+## Prova de vida e cancelamento
+
+Um caso aberto em nome de quem está vivo precisa parar. O cancelamento é a
+linha 14 da tabela.
+
+- **Titular.** Quem tem um caso aberto em seu nome vê o alerta no painel e no
+  cadastro. Na página do caso, faz a prova de vida e informa o motivo. A
+  prova e o cancelamento acontecem juntos: ou ficam os dois gravados, ou
+  nenhum.
+- **Prova de vida simulada.** O protótipo não confere rosto nem documento:
+  marcar a caixa vale como a prova. O registro guarda quem fez, em qual caso
+  e quando, e aparece como simulado na tela e na trilha de auditoria. Um
+  sistema real teria aqui uma conferência de verdade.
+- **Analista.** Cancela com motivo, sem prova de vida, em uma tela que
+  mostra antes o que acontece com cada pedido.
+- **Outros papéis.** Beneficiário, representante, pessoa de confiança,
+  assessor e auditor não cancelam. O titular de outro caso também não.
+- **O que o cancelamento faz.** Encerra todos os pedidos em andamento. Um
+  pedido já executado não muda, e a tela avisa que ele precisa ser tratado
+  pela equipe. Depois do cancelamento nada mais anda: Encerrado é um estado
+  final, as pessoas de confiança não respondem mais e o relógio de teste não
+  adianta.
+- **O que o beneficiário lê.** Quem tinha pedido em andamento recebe um
+  aviso na caixa de saída e vê o caso como cancelado. O aviso e a página não
+  trazem o motivo nem quem cancelou. O motivo é lido só pela equipe.
+- **Depois.** O cadastro do titular continua valendo. Um caso novo só é
+  aberto com uma nova comunicação, e cada caso pede a própria prova de vida.
+
+A condição da prova de vida fica em `cartorio/pedidos.py`, junto das outras
+condições. A gravação da prova está em `cartorio/cancelamento.py`. Os testes
+estão em `tests/test_cancelamento.py`: cancelamento pelo titular e pela
+analista, tentativa por cada outro papel, e nada executado depois do
+cancelamento.

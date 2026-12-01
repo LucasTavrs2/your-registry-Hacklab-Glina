@@ -16,7 +16,20 @@ from django.views.decorators.http import require_POST
 
 from cartorio import estados, papeis, relogio, trilha
 from cartorio.auditoria import verificar
-from cartorio.cadastro import TOTAL_PESSOAS_CONFIANCA, CadastroInvalido, criar_versao, versao_vigente
+from cartorio.cadastro import TAMANHO_MAXIMO_DO_MOTIVO as TAMANHO_DO_MOTIVO_DO_CADASTRO
+from cartorio.cadastro import (
+    TOTAL_PESSOAS_CONFIANCA,
+    CadastroInvalido,
+    criar_versao,
+    historico_com_revogacoes,
+    versao_vigente,
+)
+from cartorio.cancelamento import (
+    cancelar_com_prova_de_vida,
+    caso_aberto_do_titular,
+    pode_cancelar,
+    situacao_dos_pedidos,
+)
 from cartorio.confirmacoes import (
     casos_aguardando_resposta,
     e_pessoa_de_confianca,
@@ -46,6 +59,7 @@ from cartorio.models import (
     DecisaoContestacao,
     Mensagem,
     Pedido,
+    ProvaDeVida,
     RegistroAuditoria,
     Saida,
     Usuario,
@@ -59,9 +73,11 @@ from cartorio.parecer import (
     registrar_revisao,
     ultimo_parecer,
 )
+from cartorio.pedidos import TAMANHO_MAXIMO_DO_MOTIVO as TAMANHO_DO_MOTIVO_DO_CANCELAMENTO
 from cartorio.pedidos import (
     CondicaoNaoAtendida,
     abrir_caso,
+    cancelar_caso,
     executar,
     localizar_titular,
     titulares_sem_caso_aberto,
@@ -238,8 +254,24 @@ def painel(request):
             pedidos_aguardando_decisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
+        # RF12: o titular com caso aberto em seu nome vê o alerta e o caminho da prova de vida.
+        # RF12: a holder with a case open in their name sees the alert and the way to the proof of life.
+        "em_meu_nome": _caso_em_nome_de(request.user),
     }
     return render(request, "cartorio/painel.html", contexto)
+
+
+def _caso_em_nome_de(usuario):
+    """Para o titular: o caso aberto em nome dele e a situação dos pedidos. Para os demais, None.
+
+    For a holder: the case open in their name and the situation of its requests. For everyone else, None.
+    """
+    if usuario.papel != Usuario.Papel.TITULAR:
+        return None
+    registro = caso_aberto_do_titular(usuario)
+    if registro is None:
+        return None
+    return {"caso": registro, **situacao_dos_pedidos(registro)}
 
 
 # ---------------------------------------------------------------------------
@@ -255,8 +287,11 @@ def cadastro(request):
     """
     contexto = {
         "vigente": versao_vigente(request.user),
-        "historico": VersaoCadastro.objects.filter(titular=request.user),
+        # RF12: cada linha do histórico diz quem teve a indicação revogada naquela versão.
+        # RF12: each history row says whose nomination was revoked in that version.
+        "historico": historico_com_revogacoes(request.user),
         "posicao": getattr(request.user, "posicao", None),
+        "em_meu_nome": _caso_em_nome_de(request.user),
     }
     return render(request, "cartorio/cadastro.html", contexto)
 
@@ -269,7 +304,10 @@ def cadastro_versao(request, numero):
     """
     versao = get_object_or_404(VersaoCadastro, titular=request.user, numero=numero)
     vigente = versao_vigente(request.user)
-    return render(request, "cartorio/cadastro_versao.html", {"versao": versao, "vigente": vigente})
+    revogadas = next(
+        (linha["revogadas"] for linha in historico_com_revogacoes(request.user) if linha["versao"].pk == versao.pk), [])
+    contexto = {"versao": versao, "vigente": vigente, "revogadas": revogadas}
+    return render(request, "cartorio/cadastro_versao.html", contexto)
 
 
 @acao_exigida(trilha.ALTERAR_CADASTRO)
@@ -280,6 +318,9 @@ def cadastro_editar(request):
     """
     vigente = versao_vigente(request.user)
     erros = []
+    # RF12: o link "Revogar a indicação" abre este formulário já sem a linha daquela pessoa.
+    # RF12: the "Revogar a indicação" link opens this form already without that person's row.
+    revogando = _beneficiario_a_revogar(vigente, request.GET.get("revogar", ""))
 
     if request.method == "POST":
         linhas, beneficiarios, erros = _ler_beneficiarios(request.POST)
@@ -307,7 +348,7 @@ def cadastro_editar(request):
             except CadastroInvalido as invalido:
                 erros = invalido.erros
     else:
-        linhas, ids_confianca, instrucoes = _valores_iniciais(vigente)
+        linhas, ids_confianca, instrucoes = _valores_iniciais(vigente, sem=revogando)
         motivo = ""
 
     contexto = {
@@ -320,6 +361,9 @@ def cadastro_editar(request):
         ],
         "instrucoes": instrucoes,
         "motivo": motivo,
+        "tamanho_do_motivo": TAMANHO_DO_MOTIVO_DO_CADASTRO,
+        "revogando": revogando,
+        "em_meu_nome": _caso_em_nome_de(request.user),
         "paises": list(PAISES.items()),
         "opcoes_usuario": _opcoes(Usuario.Papel.BENEFICIARIO),
         "opcoes_representante": _opcoes(Usuario.Papel.REPRESENTANTE),
@@ -342,16 +386,31 @@ def _linha_vazia(indice):
             "percentual": "", "usuario": "", "representante": ""}
 
 
-def _valores_iniciais(vigente):
+def _beneficiario_a_revogar(vigente, valor):
+    """Beneficiário da versão vigente escolhido no link "Revogar a indicação", ou None.
+
+    Beneficiary of the current version picked on the "Revogar a indicação" link, or None.
+    """
+    if vigente is None or not valor.isdigit():
+        return None
+    return vigente.beneficiarios.filter(pk=int(valor)).first()
+
+
+def _valores_iniciais(vigente, sem=None):
     """Preenche o formulário com a versão vigente, ou em branco se não houver.
 
+    Com "sem", deixa de fora o beneficiário cuja indicação está sendo revogada.
+
     Fills the form with the current version, or blank when there is none.
+
+    With "sem", it leaves out the beneficiary whose nomination is being revoked.
     """
     linhas = [_linha_vazia(i) for i in range(LINHAS_BENEFICIARIOS)]
     ids_confianca = [""] * TOTAL_PESSOAS_CONFIANCA
     instrucoes = ""
     if vigente is not None:
-        for linha, b in zip(linhas, vigente.beneficiarios.all()):
+        mantidos = [b for b in vigente.beneficiarios.all() if sem is None or b.pk != sem.pk]
+        for linha, b in zip(linhas, mantidos):
             linha.update({
                 "nome": b.nome,
                 "pais": b.pais,
@@ -466,6 +525,13 @@ PROXIMO_PASSO = {
     estados.ENCERRADO: "O pedido foi encerrado.",
 }
 
+# RF12: o que a pessoa lê quando o pedido foi encerrado pelo cancelamento do caso. O motivo não aparece.
+# RF12: what the person reads when the request was closed by the case's cancellation. The reason is not shown.
+PEDIDO_ENCERRADO_PELO_CANCELAMENTO = (
+    "O caso foi cancelado, e este pedido foi encerrado. Nada foi liberado por ele, "
+    "e você não precisa fazer mais nada."
+)
+
 
 @acao_exigida(estados.COMUNICAR_EVENTO)
 def comunicar_evento(request):
@@ -539,8 +605,13 @@ def caso(request, codigo):
     Anyone with no link to the case gets "not found", so the page does not
     confirm that the case exists.
     """
-    registro = get_object_or_404(Caso.objects.select_related("titular", "versao", "comunicado_por"),
-                                 codigo=codigo.upper())
+    registro = get_object_or_404(
+        Caso.objects.select_related("titular", "versao", "comunicado_por", "cancelado_por"),
+        codigo=codigo.upper())
+    # RF12: o titular não vê os pedidos. A página dele no caso é a da prova de vida.
+    # RF12: the holder does not see the requests. Their page in the case is the proof-of-life one.
+    if registro.titular_id == request.user.pk and request.user.papel == Usuario.Papel.TITULAR:
+        return redirect("prova_de_vida", codigo=registro.codigo)
     da_equipe = request.user.papel in EQUIPE
     confirmacoes = situacao_das_confirmacoes(registro)
     positivas = sum(1 for linha in confirmacoes if linha["resposta"] and linha["resposta"].confirma)
@@ -574,12 +645,15 @@ def caso(request, codigo):
                 })
             continue
         minimo = minimo_de_confirmacoes(pedido)
+        proximo_passo = PROXIMO_PASSO.get(pedido.estado, "")
+        if pedido.estado == estados.ENCERRADO and pedido.transicoes.filter(acao=estados.CANCELAR_CASO).exists():
+            proximo_passo = PEDIDO_ENCERRADO_PELO_CANCELAMENTO
         cartoes.append({
             "pedido": pedido,
             "responde": responde,
             "pode_iniciar": responde and pedido.estado == estados.EVENTO_COMUNICADO,
             "pode_enviar": responde and pedido.estado == estados.EM_VERIFICACAO,
-            "proximo_passo": PROXIMO_PASSO.get(pedido.estado, ""),
+            "proximo_passo": proximo_passo,
             # Trilho de etapas do pedido e a frase que resume a posição nele.
             # Step track of the request and the sentence that sums up the position on it.
             "etapas": etapas_do_pedido(pedido.estado),
@@ -643,6 +717,11 @@ def caso(request, codigo):
             "maximo": MAXIMO_DE_DIAS_POR_VEZ,
         },
         "tamanho_maximo": TAMANHO_MAXIMO_DO_TEXTO,
+        # RF12: a analista cancela o caso; a equipe vê a prova de vida e se o cadastro mudou depois da comunicação.
+        # RF12: the analyst cancels the case; the staff see the proof of life and whether the registration changed after the report.
+        "pode_cancelar": eh_analista and pode_cancelar(registro, request.user),
+        "prova_de_vida": ProvaDeVida.objects.filter(caso=registro).first() if da_equipe else None,
+        "versao_atual": versao_vigente(registro.titular) if da_equipe else None,
     }
     return render(request, "cartorio/caso.html", contexto)
 
@@ -1043,6 +1122,110 @@ def saida_escolher(request, codigo, pedido_id):
         "erro": erro,
     }
     return render(request, "cartorio/saida.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# RF12: prova de vida do titular e cancelamento do caso.
+# RF12: the holder's proof of life and the cancellation of the case.
+# ---------------------------------------------------------------------------
+
+@login_required
+def prova_de_vida(request, codigo):
+    """Página do titular no caso aberto em nome dele: prova de vida (simulada) e cancelamento.
+
+    A prova e o cancelamento são feitos juntos, em um passo só: enquanto a
+    prova não vale, o caso segue; quando vale, o caso para. Quem não é o
+    titular do caso recebe "não encontrado".
+
+    The holder's page in the case opened in their name: proof of life (simulated) and cancellation.
+
+    The proof and the cancellation happen together, in a single step: while
+    the proof does not count, the case goes on; once it counts, the case
+    stops. Anyone who is not the holder of the case gets "not found".
+    """
+    registro = get_object_or_404(
+        Caso.objects.select_related("titular", "versao", "comunicado_por", "cancelado_por"),
+        codigo=codigo.upper())
+    if registro.titular_id != request.user.pk or not papeis.pode(request.user.papel, trilha.PROVA_DE_VIDA):
+        registrar_negado(request, caso=registro)
+        raise Http404("Caso não encontrado.")
+
+    erro = ""
+    motivo = ""
+    if request.method == "POST" and registro.cancelado_em is None:
+        motivo = request.POST.get("motivo", "").strip()
+        if request.POST.get("prova") != "sim":
+            erro = "Marque a prova de vida para continuar."
+        else:
+            try:
+                cancelar_com_prova_de_vida(registro, request.user, motivo)
+                return redirect("prova_de_vida", codigo=registro.codigo)
+            except CondicaoNaoAtendida as recusa:
+                # Dois cliques no botão, ou a analista cancelou primeiro: a página mostra o caso cancelado.
+                # Double click on the button, or the analyst cancelled first: the page shows the cancelled case.
+                if Caso.objects.filter(pk=registro.pk, cancelado_em__isnull=False).exists():
+                    return redirect("prova_de_vida", codigo=registro.codigo)
+                erro = str(recusa)
+
+    contexto = {
+        "caso": registro,
+        **situacao_dos_pedidos(registro),
+        "prova": ProvaDeVida.objects.filter(caso=registro).first(),
+        "cancelado_por_mim": registro.cancelado_por_id == request.user.pk,
+        "vigente": versao_vigente(request.user),
+        "erro": erro,
+        "motivo": motivo,
+        "tamanho_maximo": TAMANHO_DO_MOTIVO_DO_CANCELAMENTO,
+    }
+    return render(request, "cartorio/prova_de_vida.html", contexto)
+
+
+@acao_exigida(estados.CANCELAR_CASO)
+def caso_cancelar(request, codigo):
+    """Transição 14 pela analista: tela que mostra o que o cancelamento faz e pede o motivo.
+
+    O titular cancela pela página da prova de vida, então esta tela o manda
+    para lá. Titular de outro caso recebe "não encontrado".
+
+    Transition 14 by the analyst: screen that shows what the cancellation does and asks for the reason.
+
+    The holder cancels through the proof-of-life page, so this screen sends
+    them there. The holder of another case gets "not found".
+    """
+    registro = get_object_or_404(Caso.objects.select_related("titular", "versao"), codigo=codigo.upper())
+    if request.user.papel != Usuario.Papel.ANALISTA:
+        if registro.titular_id == request.user.pk:
+            return redirect("prova_de_vida", codigo=registro.codigo)
+        registrar_negado(request, caso=registro)
+        raise Http404("Caso não encontrado.")
+    if not pode_cancelar(registro, request.user):
+        return redirect("caso", codigo=registro.codigo)
+
+    erro = ""
+    motivo = ""
+    if request.method == "POST":
+        motivo = request.POST.get("motivo", "").strip()
+        if request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            try:
+                cancelar_caso(registro, request.user, motivo)
+                return redirect("caso", codigo=registro.codigo)
+            except CondicaoNaoAtendida as recusa:
+                # O titular cancelou primeiro, ou os pedidos terminaram enquanto a tela estava aberta.
+                # The holder cancelled first, or the requests finished while the screen was open.
+                if not pode_cancelar(Caso.objects.get(pk=registro.pk), request.user):
+                    return redirect("caso", codigo=registro.codigo)
+                erro = str(recusa)
+
+    contexto = {
+        "caso": registro,
+        **situacao_dos_pedidos(registro),
+        "erro": erro,
+        "motivo": motivo,
+        "tamanho_maximo": TAMANHO_DO_MOTIVO_DO_CANCELAMENTO,
+    }
+    return render(request, "cartorio/cancelar.html", contexto)
 
 
 # ---------------------------------------------------------------------------

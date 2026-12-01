@@ -56,6 +56,10 @@ python manage.py check --deploy
   de saída. Nenhuma mensagem sai do sistema.
 - **Banco compartilhado.** Todos os visitantes veem e alteram os mesmos dados
   de demonstração.
+- **Prova de vida simulada.** O titular cancela um caso aberto em seu nome
+  marcando uma caixa. Com a entrada sem senha, qualquer visitante pode fazer
+  isso como o titular fictício. Um sistema real exigiria uma prova de vida
+  de verdade, e o registro deixaria de ser marcado como simulado.
 - **Reinício e relógio de teste.** Qualquer visitante pode reiniciar os dados
   fictícios, o que apaga também a trilha de auditoria, e a equipe pode
   adiantar a data de um caso. As duas funções só existem com a variável

@@ -10,6 +10,7 @@
         <th scope="col">Nascimento</th>
         <th scope="col">Percentual</th>
         <th scope="col">Observação</th>
+        {% if pode_revogar %}<th scope="col">Ação</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -28,6 +29,9 @@
               Sem perfil de acesso
             {% endif %}
           </td>
+          {% if pode_revogar %}
+            <td><a href="{% url 'cadastro_editar' %}?revogar={{ b.pk }}" aria-label="Revogar a indicação de {{ b.nome }}">Revogar a indicação</a></td>
+          {% endif %}
         </tr>
       {% endfor %}
     </tbody>

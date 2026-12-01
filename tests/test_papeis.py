@@ -31,6 +31,7 @@ ESPERADO = {
     trilha.RESPONDER_CONFIRMACAO: {papeis.PESSOA_CONFIANCA},
     trilha.EMITIR_PARECER: {papeis.SISTEMA},
     trilha.LIQUIDAR_SAIDA: {papeis.SISTEMA},
+    trilha.PROVA_DE_VIDA: {papeis.TITULAR},
     trilha.ADIANTAR_RELOGIO: {papeis.ASSESSOR, papeis.ANALISTA},
     papeis.VER_CASOS: set(papeis.EQUIPE),
     papeis.VER_CAIXA_DE_SAIDA: set(papeis.EQUIPE),

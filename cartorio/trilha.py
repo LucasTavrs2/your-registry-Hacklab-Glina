@@ -45,6 +45,9 @@ ACESSO_NEGADO = "acesso_negado"
 # Liquidação simulada da saída escolhida: diz o que foi executado (ver cartorio/saidas.py).
 # Simulated settlement of the chosen exit: it says what was executed (see cartorio/saidas.py).
 LIQUIDAR_SAIDA = "liquidar_saida"
+# Prova de vida simulada do titular, feita antes de ele cancelar o próprio caso (ver cartorio/cancelamento.py).
+# The holder's simulated proof of life, done before they cancel their own case (see cartorio/cancelamento.py).
+PROVA_DE_VIDA = "prova_de_vida"
 # Os dois eventos abaixo só existem em modo de demonstração (ver cartorio/relogio.py).
 # The two events below only exist in demo mode (see cartorio/relogio.py).
 ADIANTAR_RELOGIO = "adiantar_relogio"
@@ -57,6 +60,7 @@ EVENTOS = [
     (ALTERAR_CADASTRO, "Alterar o cadastro de beneficiários"),
     (ACESSO_NEGADO, "Acesso negado"),
     (LIQUIDAR_SAIDA, "Liquidar a saída (simulado)"),
+    (PROVA_DE_VIDA, "Fazer a prova de vida (simulada)"),
     (ADIANTAR_RELOGIO, "Adiantar o relógio de teste (simulado)"),
     (REINICIAR_DEMONSTRACAO, "Reiniciar a demonstração"),
 ]

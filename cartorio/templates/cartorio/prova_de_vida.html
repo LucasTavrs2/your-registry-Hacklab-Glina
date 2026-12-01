@@ -1,0 +1,169 @@
+{% extends "cartorio/base.html" %}
+
+{# RF12: página do titular no caso aberto em nome dele. A prova de vida é simulada e cancela o caso. #}
+{# RF12: the holder's page in the case opened in their name. The proof of life is simulated and cancels the case. #}
+
+{% block titulo %}Caso aberto em seu nome - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <div class="titulo-pagina">
+    <div>
+      <h1>Caso aberto em seu nome</h1>
+      {% if caso.cancelado_em %}
+        <span class="selo">Cancelado</span>
+      {% else %}
+        <span class="selo selo-andamento">Em aberto</span>
+      {% endif %}
+    </div>
+  </div>
+  <p class="lead">
+    Em <time class="num" datetime="{{ caso.comunicado_em|date:'c' }}">{{ caso.comunicado_em|date:"d/m/Y" }}</time>,
+    {{ caso.comunicado_por.get_full_name }} ({{ caso.comunicado_por.get_papel_display }}) comunicou o seu falecimento.
+    Com essa comunicação, o sistema abriu um caso e avisou as pessoas que você indicou.
+  </p>
+  <p class="ajuda">Código do caso: <strong class="num" translate="no">{{ caso.codigo }}</strong></p>
+{% endblock %}
+
+{% block conteudo %}
+  <div class="estreita">
+    {% if caso.cancelado_em %}
+      <section class="cartao em-partes" aria-labelledby="caso-cancelado">
+        <div class="cartao-cabecalho">
+          <h2 id="caso-cancelado">O caso foi cancelado</h2>
+          <span class="selo selo-ok">Encerrado</span>
+        </div>
+        <div class="cartao-parte">
+          <p>
+            Cancelado em <time class="num" datetime="{{ caso.cancelado_em|date:'c' }}">{{ caso.cancelado_em|date:"d/m/Y H:i" }}</time>
+            {% if cancelado_por_mim %}por você{% else %}pela equipe da estrutura{% endif %}.
+            Os pedidos que estavam em andamento foram encerrados, e cada beneficiário recebeu o aviso
+            de cancelamento, sem o motivo.
+          </p>
+          {% if prova %}
+            <p>
+              Prova de vida feita em
+              <time class="num" datetime="{{ prova.registrada_em|date:'c' }}">{{ prova.registrada_em|date:"d/m/Y H:i" }}</time>.
+              <span class="selo selo-andamento">Simulada</span>
+            </p>
+          {% endif %}
+          {% if cancelado_por_mim %}
+            <p>Motivo que você informou: {{ caso.motivo_cancelamento }}</p>
+          {% endif %}
+        </div>
+        {% if executados %}
+          <div class="cartao-parte">
+            {% for pedido in executados %}
+              <p>
+                O pedido de <strong>{{ pedido.beneficiario.nome }}</strong> já tinha sido executado antes do cancelamento
+                e não mudou. Procure a equipe da estrutura para tratar dele.
+              </p>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <div class="cartao-parte">
+          <p>
+            Seu cadastro de beneficiários continua valendo{% if vigente %}, na versão {{ vigente.numero }}{% endif %}.
+            Um novo caso só é aberto com uma nova comunicação.
+          </p>
+          <a class="botao secundario justo" href="{% url 'cadastro' %}">Ver meu cadastro de beneficiários</a>
+        </div>
+      </section>
+    {% else %}
+      {% if erro %}
+        <div class="erros" role="alert" data-foco>
+          <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+          <div>{{ erro }}</div>
+        </div>
+      {% endif %}
+
+      <h2>Em que ponto o caso está</h2>
+      <p class="ajuda">
+        O caso usa a versão {{ caso.versao.numero }} do seu cadastro, a vigente quando o evento foi comunicado.
+        Nada é liberado sem a confirmação das pessoas de confiança, a análise pelas regras e o prazo de contestação.
+      </p>
+      <div class="rolagem">
+        <table>
+          <caption class="so-leitor">Pedidos do caso aberto em seu nome</caption>
+          <thead>
+            <tr>
+              <th scope="col">Beneficiário</th>
+              <th scope="col">Situação do pedido</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pedido in em_andamento %}
+              <tr>
+                <td><strong>{{ pedido.beneficiario.nome }}</strong></td>
+                <td><span class="selo selo-{{ pedido.tom }}">{{ pedido.get_estado_display }}</span></td>
+              </tr>
+            {% endfor %}
+            {% for pedido in executados %}
+              <tr>
+                <td><strong>{{ pedido.beneficiario.nome }}</strong></td>
+                <td><span class="selo selo-{{ pedido.tom }}">{{ pedido.get_estado_display }}</span></td>
+              </tr>
+            {% endfor %}
+            {% for pedido in encerrados %}
+              <tr>
+                <td><strong>{{ pedido.beneficiario.nome }}</strong></td>
+                <td><span class="selo selo-{{ pedido.tom }}">{{ pedido.get_estado_display }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if em_andamento %}
+        <h2>Se você está lendo isto, a comunicação está errada</h2>
+        <p>Faça a prova de vida para cancelar o caso. Ao confirmar:</p>
+        {% include "cartorio/_efeitos_do_cancelamento.html" with sou_titular=True %}
+
+        <section class="cartao em-partes" aria-labelledby="prova-de-vida">
+          <div class="cartao-cabecalho">
+            <h2 id="prova-de-vida">Prova de vida e cancelamento</h2>
+            <span class="selo selo-andamento">Simulado</span>
+          </div>
+          <div class="cartao-parte">
+            <form method="post">
+              {% csrf_token %}
+              <div class="empilhados">
+                <div>
+                  <label class="marcar">
+                    <input type="checkbox" name="prova" value="sim" required aria-describedby="ajuda-prova">
+                    <span>Fazer a prova de vida agora: sou {{ user.get_full_name }} e a comunicação do meu falecimento está errada.</span>
+                  </label>
+                  <p class="ajuda" id="ajuda-prova">
+                    Um sistema real conferiria aqui o seu rosto com um documento. Neste protótipo, marcar esta caixa
+                    vale como a prova, e o registro fica marcado como simulado.
+                  </p>
+                </div>
+
+                <div>
+                  <label for="motivo">Motivo do cancelamento</label>
+                  <textarea id="motivo" name="motivo" rows="4" required maxlength="{{ tamanho_maximo }}"
+                            autocomplete="off" aria-describedby="ajuda-motivo">{{ motivo }}</textarea>
+                  <p class="ajuda" id="ajuda-motivo">
+                    Conte o que aconteceu, com as suas palavras. O motivo é lido só pela equipe da estrutura.
+                    Os beneficiários são avisados do cancelamento, mas não leem o motivo.
+                  </p>
+                </div>
+              </div>
+
+              <div class="acoes">
+                <button type="submit">Confirmar a prova de vida e cancelar o caso</button>
+                <a class="botao discreto" href="{% url 'painel' %}">Voltar sem cancelar</a>
+              </div>
+            </form>
+          </div>
+        </section>
+      {% else %}
+        <p class="vazio">
+          Não há pedido em andamento neste caso, então não há o que cancelar.
+          Procure a equipe da estrutura para tratar dos pedidos já concluídos.
+        </p>
+      {% endif %}
+    {% endif %}
+
+    <p class="voltar"><a href="{% url 'painel' %}">Voltar para o painel</a></p>
+  </div>
+{% endblock %}

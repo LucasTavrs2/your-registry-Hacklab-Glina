@@ -23,9 +23,10 @@ from django.urls import reverse
 from cartorio import estados as e
 from cartorio import trilha
 from cartorio.auditoria import importar_historico, registrar, verificar
+from cartorio.cancelamento import cancelar_com_prova_de_vida
 from cartorio.confirmacoes import responder
 from cartorio.models import Pedido, RegistroAuditoria, RegistroTransicao, Usuario
-from cartorio.pedidos import abrir_caso, cancelar_caso, executar
+from cartorio.pedidos import abrir_caso, executar
 from cartorio.verificacao import concluir_envio, enviar_documento
 
 DOCUMENTOS_DE_ALVOR = ["atestado_obito", "documento_identidade", "prova_facial"]
@@ -133,7 +134,7 @@ def test_transicao_do_sistema_fica_sem_ator_e_com_o_papel_sistema(aprovado):
 
 
 def test_cancelar_o_caso_grava_um_registro_por_pedido_em_andamento(duarte):
-    cancelar_caso(duarte.caso, duarte.p["helena"], "Comunicação feita por engano")
+    cancelar_com_prova_de_vida(duarte.caso, duarte.p["helena"], "Comunicação feita por engano")
     registros = RegistroAuditoria.objects.filter(acao=e.CANCELAR_CASO)
     assert registros.count() == 2
     assert {registro.papel for registro in registros} == {"titular"}

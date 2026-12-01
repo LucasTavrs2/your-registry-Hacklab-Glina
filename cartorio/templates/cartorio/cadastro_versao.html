@@ -36,6 +36,9 @@
   {% if versao.motivo %}
     <p class="texto"><strong>Motivo:</strong> {{ versao.motivo }}</p>
   {% endif %}
+  {% if revogadas %}
+    <p class="texto"><strong>Indicação revogada nesta versão:</strong> {{ revogadas|join:", " }}</p>
+  {% endif %}
 
   <h2>Beneficiários desta versão</h2>
   {% include "cartorio/_versao.html" with versao=versao %}

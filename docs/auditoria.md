@@ -18,7 +18,8 @@ hash está em `cartorio/trilha.py`, e a gravação e a verificação estão em
 | Resposta de uma pessoa de confiança, inclusive "não confirmo" | A pessoa de confiança |
 | Parecer emitido pelo motor de regras | Sistema |
 | Liquidação simulada da saída escolhida: portabilidade ou resgate | Sistema |
-| Nova versão do cadastro de beneficiários | Titular |
+| Nova versão do cadastro de beneficiários, inclusive a que revoga uma indicação | Titular |
+| Prova de vida simulada do titular, antes de ele cancelar o próprio caso | Titular |
 | Tentativa recusada por falta de permissão (ver [permissoes.md](permissoes.md)) | Quem tentou |
 | Relógio de teste adiantado, só em modo de demonstração (ver [estados.md](estados.md)) | Assessor ou analista |
 | Demonstração reiniciada, só em modo de demonstração | Quem reiniciou, ou o sistema quando foi um visitante sem perfil |

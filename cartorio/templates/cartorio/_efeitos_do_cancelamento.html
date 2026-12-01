@@ -1,0 +1,20 @@
+{# RF12: o que o cancelamento faz, mostrado ao titular e à analista antes de confirmar. #}
+{# RF12: what the cancellation does, shown to the holder and to the analyst before confirming. #}
+<ul class="lista">
+  {% if em_andamento %}
+    <li>
+      {% if em_andamento|length == 1 %}O pedido de{% else %}Os pedidos de{% endif %}
+      {% for pedido in em_andamento %}<strong>{{ pedido.beneficiario.nome }}</strong>{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}
+      {% if em_andamento|length == 1 %}é encerrado{% else %}são encerrados{% endif %}, e nada é liberado por {% if em_andamento|length == 1 %}ele{% else %}eles{% endif %}.
+    </li>
+  {% endif %}
+  {% for pedido in executados %}
+    <li>
+      O pedido de <strong>{{ pedido.beneficiario.nome }}</strong> já foi executado e não muda com o cancelamento.
+      {% if sou_titular %}Procure a equipe da estrutura para tratar dele.{% else %}Ele precisa ser tratado fora deste fluxo.{% endif %}
+    </li>
+  {% endfor %}
+  <li>Cada beneficiário com pedido em andamento recebe um aviso de que o caso foi cancelado. O aviso não traz o motivo.</li>
+  <li>O cadastro de beneficiários não muda. Um novo caso só é aberto com uma nova comunicação.</li>
+  <li>O cancelamento fica na trilha de auditoria e não pode ser desfeito.</li>
+</ul>
