@@ -7,7 +7,10 @@ from django.urls import path
 from cartorio import views
 
 urlpatterns = [
-    path("", views.inicio, name="inicio"),
+    # Porta de entrada: a escolha entre o Portal de Sucessão e o Painel da Instituição.
+    # Front door: the choice between the Succession Portal and the Institution Panel.
+    path("", views.entrada, name="entrada"),
+    path("perfis/", views.inicio, name="inicio"),
     path("entrar/<str:username>/", views.entrar_como, name="entrar_como"),
     path("sair/", views.sair, name="sair"),
     path("painel/", views.painel, name="painel"),

@@ -1,19 +1,40 @@
 {% extends "cartorio/base.html" %}
 
-{# Tela de entrada: o avaliador escolhe primeiro o papel e depois a pessoa, sem senha. #}
-{# Entry screen: the evaluator picks the role first and then the person, with no password. #}
+{# Escolha do perfil: o avaliador escolhe primeiro o papel e depois a pessoa, sem senha. #}
+{# Com uma área escolhida na porta de entrada, a tela mostra só os papéis daquela área. #}
+{# Profile choice: the evaluator picks the role first and then the person, with no password. #}
+{# With an area picked at the front door, the screen shows only that area's roles. #}
 
 {% block cabecalho %}
   {% if escolhido %}
     <nav aria-label="Você está em">
       <ol class="migalhas">
-        <li><a href="{% url 'inicio' %}">Papéis</a></li>
-        <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>{{ escolhido.nome }}</li>
+        <li><a href="{% url 'entrada' %}">Início</a></li>
+        <li><a href="{% url 'inicio' %}?area={{ area }}">{{ nome_da_area }}</a></li>
+        <li aria-current="page">{{ escolhido.nome }}</li>
       </ol>
     </nav>
     <h1>{{ escolhido.nome }}: quem você quer ser?</h1>
     <p class="lead">{{ escolhido.descricao }}</p>
+  {% elif area %}
+    <nav aria-label="Você está em">
+      <ol class="migalhas">
+        <li><a href="{% url 'entrada' %}">Início</a></li>
+        <li aria-current="page">{{ nome_da_area }}</li>
+      </ol>
+    </nav>
+    <h1>{{ nome_da_area }}</h1>
+    <p class="lead">
+      Escolha um papel e depois uma pessoa. Todas são fictícias e nenhuma tem senha.
+      Cada pessoa vê só o que o papel dela permite, e você pode trocar quando quiser.
+    </p>
   {% else %}
+    <nav aria-label="Você está em">
+      <ol class="migalhas">
+        <li><a href="{% url 'entrada' %}">Início</a></li>
+        <li aria-current="page">Todos os perfis</li>
+      </ol>
+    </nav>
     <h1>Quem você quer ser?</h1>
     <p class="lead">
       Escolha um papel e depois uma pessoa. Todas são fictícias e nenhuma tem senha.
@@ -69,61 +90,53 @@
         </li>
       {% endfor %}
     </ul>
+    {# Volta para a lista de papéis da área deste papel. #}
+    {# Goes back to the list of roles of this role's area. #}
+    <div class="acoes">
+      <a class="botao secundario" href="{% url 'inicio' %}?area={{ area }}">
+        <svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>
+        Voltar para o {{ nome_da_area }}
+      </a>
+    </div>
   {% elif papeis %}
     <div class="colunas">
       <div class="principal">
-        <h2>Clientes e família</h2>
-        <p class="ajuda">Quem deixa o investimento, quem recebe e quem confirma o falecimento.</p>
-        <ul class="opcoes">
-          {% for papel in papeis %}
-            {% if not papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
-          {% endfor %}
-        </ul>
+        {% if area != "instituicao" %}
+          <h2>Clientes e família</h2>
+          <p class="ajuda">Quem deixa o investimento, quem recebe e quem confirma o falecimento.</p>
+          <ul class="opcoes">
+            {% for papel in papeis %}
+              {% if not papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
+            {% endfor %}
+          </ul>
+        {% endif %}
 
-        <h2>Equipe da estrutura de investimento</h2>
-        <p class="ajuda">Quem comunica o evento, revisa os pedidos e audita o processo.</p>
-        <ul class="opcoes">
-          {% for papel in papeis %}
-            {% if papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
-          {% endfor %}
-        </ul>
+        {% if area != "portal" %}
+          <h2>Equipe da estrutura de investimento</h2>
+          <p class="ajuda">Quem comunica o evento, revisa os pedidos e audita o processo.</p>
+          <ul class="opcoes">
+            {% for papel in papeis %}
+              {% if papel.equipe %}{% include "cartorio/_papel.html" %}{% endif %}
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        {# Botão de voltar para a porta de entrada e, numa área, o atalho para a outra: o roteiro passa pelas duas. #}
+        {# Back button to the front door and, inside an area, the shortcut to the other one: the script goes through both. #}
+        <div class="acoes">
+          <a class="botao secundario" href="{% url 'entrada' %}">
+            <svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>
+            Voltar para o início
+          </a>
+          {% if area == "portal" %}
+            <a class="botao discreto" href="{% url 'inicio' %}?area=instituicao">Ir para o Painel da Instituição</a>
+          {% elif area == "instituicao" %}
+            <a class="botao discreto" href="{% url 'inicio' %}?area=portal">Ir para o Portal de Sucessão</a>
+          {% endif %}
+        </div>
       </div>
 
-      <aside class="lateral">
-        <section class="cartao">
-          <h2>Roteiro para ver o fluxo completo</h2>
-          <ol class="passos">
-            <li><span>Entre como <strong>Assessor</strong> (Renato) e comunique o falecimento da Helena Duarte.</span></li>
-            <li><span>Entre como <strong>Beneficiário</strong> (Marina), abra o aviso, envie os documentos e conclua.</span></li>
-            <li><span>Entre como <strong>Pessoa de confiança</strong> (Otávio e depois Lívia) e confirme o falecimento.</span></li>
-            <li><span>Volte como Marina: o pedido aparece com o parecer das regras e o prazo de contestação.</span></li>
-            <li><span>Entre como <strong>Representante</strong> (Bruno) e conteste o pedido da Marina, ou volte como Renato e adiante o relógio de teste para o prazo vencer.</span></li>
-            <li><span>Se houve contestação, entre como <strong>Analista</strong> (Júlia) e decida, com justificativa.</span></li>
-            <li><span>Com o pedido liberado, volte como Marina, veja as contas e escolha entre portabilidade e resgate.</span></li>
-          </ol>
-        </section>
-        {# RF12: caminho alternativo do roteiro, quando a comunicação do falecimento estava errada. #}
-        {# RF12: alternative path of the script, when the death report was wrong. #}
-        <section class="cartao">
-          <h2>E se a comunicação estiver errada?</h2>
-          <p>
-            Depois do primeiro passo, entre como <strong>Titular</strong> (Helena): o painel mostra o caso aberto em nome dela.
-            A prova de vida, simulada, cancela o caso. A <strong>Analista</strong> (Júlia) também cancela, com motivo, na página do caso.
-          </p>
-        </section>
-        <section class="cartao">
-          <h2>Recebeu uma mensagem com um código?</h2>
-          <p>Veja o que ela significa antes de entrar.</p>
-          <a class="botao secundario justo" href="{% url 'recebi_aviso' %}">Recebi um aviso</a>
-        </section>
-        {% if modo_demonstracao %}
-          <section class="cartao">
-            <h2>O roteiro não começa do zero?</h2>
-            <p>Outro visitante pode ter deixado um caso aberto. Reinicie os dados fictícios para seguir desde o primeiro passo.</p>
-            <a class="botao secundario justo" href="{% url 'reiniciar_demonstracao' %}">Reiniciar a demonstração</a>
-          </section>
-        {% endif %}
-      </aside>
+      {% include "cartorio/_lateral_da_entrada.html" %}
     </div>
   {% else %}
     <p class="vazio">Nenhum perfil de demonstração encontrado. Rode <code>python manage.py criar_demo</code>.</p>

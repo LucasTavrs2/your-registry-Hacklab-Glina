@@ -5,15 +5,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0F172A">
+  <meta name="theme-color" content="#14243A">
   {# Marca que o navegador roda JavaScript. Só então o menu do celular fica recolhido atrás do botão. #}
   {# Flags that the browser runs JavaScript. Only then is the mobile menu collapsed behind the button. #}
   <script>document.documentElement.className += " js";</script>
   <title>{% block titulo %}Your Registry{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cpath d='M9 9l7 8 7-8M16 17v7' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314243A'/%3E%3Cpath d='M9 9l7 8 7-8M16 17v7' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
   <style>
     /* ------------------------------------------------------------------ */
     /* 1. Medidas e cores do site inteiro. Nenhum componente usa cor solta. */
@@ -24,51 +24,66 @@
 
       /* Superfícies e texto. */
       /* Surfaces and text. */
-      --fundo: #f8fafc;
+      --fundo: #faf7f0;
       --cartao: #ffffff;
-      --suave: #eef2f7;
-      --texto: #0f172a;
-      --texto-suave: #475569;
-      --borda: #cbd5e1;
-      --linha: #e2e8f0;
-      --campo: #7c8aa0;
+      --suave: #eceef2;
+      --texto: #14243a;
+      --texto-suave: #526071;
+      --borda: #dde3e4;
+      --linha: #dde3e4;
+      /* Contorno de campo de formulário: mais escuro que o dos cartões, para o campo se distinguir do fundo. */
+      /* Form field outline: darker than the card outline, so the field stands out from the background. */
+      --campo: #86929e;
 
-      /* Cabeçalho escuro. */
-      /* Dark header. */
-      --topo: #0f172a;
+      /* Barra escura: lateral em tela larga, no alto em tela estreita. */
+      /* Dark bar: at the side on wide screens, at the top on narrow ones. */
+      --topo: #14243a;
+      --topo-ativo: #233850;
       --topo-texto: #ffffff;
-      --topo-suave: #cbd5e1;
-      --topo-borda: #64748b;
+      --topo-suave: #d5dfe8;
+      --topo-borda: #5b6f86;
 
-      /* Ação principal, foco e o único acento, usado só para "em andamento". */
-      /* Primary action, focus and the single accent, used only for "ongoing". */
-      --primaria: #1e3a8a;
-      --primaria-forte: #172b69;
-      --primaria-fundo: #e8edfb;
+      /* Ação principal, foco e o acento de "em andamento". */
+      /* Primary action, focus and the "ongoing" accent. */
+      --primaria: #075d56;
+      --primaria-forte: #054a45;
+      --primaria-fundo: #e4f3e8;
       --sobre-primaria: #ffffff;
-      --anel: #1e40af;
-      --acento: #b45309;
+      --anel: #075d56;
+      --acento: #9a5b00;
 
       /* Tons de estado: sempre acompanhados de texto, nunca só a cor. */
       /* State tones: always paired with text, never colour alone. */
-      --ok-fundo: #dcfce7;
-      --ok-borda: #86cfa1;
-      --ok-texto: #166534;
-      --andamento-fundo: #fef3c7;
-      --andamento-borda: #e5b95c;
-      --andamento-texto: #854d0e;
-      --erro-fundo: #fee2e2;
-      --erro-borda: #eda3a3;
-      --erro-texto: #991b1b;
-      --erro: #b91c1c;
+      --ok-fundo: #e4f3e8;
+      --ok-borda: #e4f3e8;
+      --ok-texto: #1f643f;
+      --andamento-fundo: #fff0d2;
+      --andamento-borda: #fff0d2;
+      --andamento-texto: #7a4600;
+      --erro-fundo: #fbe9e7;
+      --erro-borda: #fbe9e7;
+      --erro-texto: #943832;
+      --erro: #943832;
+      --info-fundo: #e8effa;
+      --info-texto: #244c83;
+      --neutro-texto: #46515f;
 
-      /* Cantos, sombra e movimento. */
-      /* Corners, shadow and motion. */
-      --raio: 8px;
-      --raio-menor: 6px;
-      --sombra: 0 1px 2px rgb(15 23 42 / 0.06);
+      /* Letras: uma sem serifa para o texto e uma com serifa para os títulos de página. */
+      /* Typefaces: a sans serif for text and a serif for page titles. */
+      --letra: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --letra-titulo: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+
+      /* Cantos e movimento. */
+      /* Corners and motion. */
+      --raio: 12px;
+      --raio-menor: 8px;
+      --sombra: none;
       --rapido: 160ms;
       --curva: cubic-bezier(0.16, 1, 0.3, 1);
+
+      /* Largura da barra lateral. */
+      /* Sidebar width. */
+      --lateral: 254px;
 
       /* Escala de espaços, em passos de 4. */
       /* Spacing scale, in steps of 4. */
@@ -79,7 +94,7 @@
       --e5: 24px;
       --e6: 32px;
       --e7: 40px;
-      --margem: 40px;
+      --margem: 36px;
     }
 
     /* ------------------------------------------------------------------ */
@@ -87,14 +102,14 @@
     /* 2. Base: text, headings, links and what the browser draws by itself. */
     /* ------------------------------------------------------------------ */
     * { box-sizing: border-box; }
-    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgb(30 58 138 / 0.12); }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgb(7 93 86 / 0.12); }
     body {
       margin: 0;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 1rem;
+      font-family: var(--letra);
+      font-size: 0.9375rem;
       line-height: 1.5;
       color: var(--texto);
       background: var(--fundo);
@@ -103,15 +118,16 @@
       overflow-wrap: break-word;
       -webkit-font-smoothing: antialiased;
     }
-    ::selection { background: #c7d5f8; color: var(--texto); }
+    ::selection { background: #cfe6dc; color: var(--texto); }
     h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
-    h1 { margin: 0; font-size: 2rem; line-height: 1.25; letter-spacing: -0.015em; }
+    h1 { margin: 0; font-family: var(--letra-titulo); font-size: 2.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
     h2 { margin: var(--e7) 0 var(--e3); font-size: 1.25rem; line-height: 1.4; letter-spacing: -0.005em; }
     h3, h4 { margin: 0; font-size: 1.0625rem; line-height: 1.4; }
     p { margin: 0 0 var(--e3); text-wrap: pretty; }
     strong { font-weight: 600; }
     a {
       color: var(--primaria);
+      font-weight: 500;
       text-decoration-thickness: 1px;
       text-underline-offset: 3px;
       transition: color var(--rapido) var(--curva);
@@ -148,7 +164,7 @@
     /* 3. Estrutura da página: cabeçalho, título, conteúdo, colunas, rodapé. */
     /* 3. Page structure: header, title, content, columns, footer. */
     /* ------------------------------------------------------------------ */
-    .largura { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: var(--margem); padding-right: var(--margem); }
+    .largura { width: 100%; max-width: 1240px; margin: 0; padding-left: var(--margem); padding-right: var(--margem); }
     .pular {
       position: absolute;
       left: var(--e4);
@@ -162,31 +178,36 @@
     }
     .pular:focus { top: var(--e3); }
 
+    /* Barra escura. Em tela estreita, e para quem ainda não entrou, ela fica no alto da página. */
+    /* Dark bar. On narrow screens, and for anyone not signed in yet, it sits at the top of the page. */
     .topo { background: var(--topo); color: var(--topo-texto); }
-    .topo .largura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e5); min-height: 64px; padding-top: var(--e3); padding-bottom: var(--e3); }
+    .topo .largura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e5); max-width: none; min-height: 76px; padding-top: var(--e3); padding-bottom: var(--e3); }
     .topo :focus-visible { outline-color: var(--topo-texto); }
-    .marca { display: flex; align-items: center; gap: var(--e3); }
-    .marca a { white-space: nowrap; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--topo-texto); text-decoration: none; }
+    .marca { flex: none; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 2px var(--e3); }
+    .marca a { white-space: nowrap; font-family: var(--letra-titulo); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.005em; color: var(--topo-texto); text-decoration: none; }
+    .marca-sub { grid-column: 1 / -1; font-size: 0.875rem; color: var(--topo-suave); }
+    .rotulo-menu { margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--topo-suave); }
     .menu { display: flex; flex-wrap: wrap; gap: var(--e1); margin: 0; padding: 0; list-style: none; }
     .menu a {
       display: block;
-      padding: 6px var(--e3);
+      padding: 10px var(--e4);
       border-radius: var(--raio-menor);
       font-size: 0.9375rem;
-      font-weight: 500;
-      color: var(--topo-suave);
+      font-weight: 600;
+      color: var(--topo-texto);
       text-decoration: none;
-      transition: color var(--rapido) var(--curva), background-color var(--rapido) var(--curva);
+      transition: background-color var(--rapido) var(--curva);
     }
     .menu a:hover { color: var(--topo-texto); background: rgb(255 255 255 / 0.08); }
-    .menu a[aria-current] { color: var(--topo-texto); background: rgb(255 255 255 / 0.14); }
+    .menu a[aria-current] { color: var(--topo-texto); background: var(--topo-ativo); }
     .sessao { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3) var(--e4); }
     .sessao form { margin: 0; }
-    /* Em tela larga a gaveta não existe para o layout: o menu e o perfil ficam direto na linha do cabeçalho. */
-    /* On wide screens the drawer does not exist for layout: the menu and the profile sit directly on the header row. */
+    /* Sem a barra lateral, a gaveta não existe para o layout: o menu e o perfil ficam direto na linha da barra. */
+    /* Without the sidebar, the drawer does not exist for layout: the menu and the profile sit directly on the bar row. */
     .gaveta { display: contents; }
-    /* Botão que abre o menu no celular. Só aparece em tela estreita e com JavaScript. */
-    /* Button that opens the menu on phones. It only shows on narrow screens and with JavaScript. */
+    .gaveta .rotulo-menu { display: none; }
+    /* Botão que abre o menu. Só aparece em tela estreita e com JavaScript. */
+    /* Button that opens the menu. It only shows on narrow screens and with JavaScript. */
     .topo .abre-menu {
       display: none;
       align-items: center;
@@ -200,8 +221,8 @@
     .topo .abre-menu:hover { background: rgb(255 255 255 / 0.1); border-color: var(--topo-suave); color: var(--topo-texto); }
     .abre-menu .icone { width: 20px; height: 20px; }
     .abre-menu[aria-expanded="true"] .icone-abrir, .abre-menu[aria-expanded="false"] .icone-fechar { display: none; }
-    /* Quem está usando o sistema: fica no cabeçalho, em todas as telas. */
-    /* Who is using the system: stays in the header, on every screen. */
+    /* Quem está usando o sistema: fica na barra escura, em todas as telas. */
+    /* Who is using the system: stays in the dark bar, on every screen. */
     .quem { display: flex; align-items: center; gap: var(--e3); margin: 0; line-height: 1.3; }
     .quem .iniciais, .abre-menu .iniciais {
       flex: none;
@@ -218,29 +239,97 @@
     }
     .abre-menu .iniciais { width: 30px; height: 30px; font-size: 0.75rem; }
     .quem > span:last-child { min-width: 0; }
+    .quem .rotulo-perfil { display: none; font-size: 0.75rem; color: var(--topo-suave); }
     .quem strong { display: block; font-size: 0.9375rem; }
     .quem .papel-de { display: block; font-size: 0.8125rem; color: var(--topo-suave); }
 
-    .cabecalho-pagina { background: var(--cartao); border-bottom: 1px solid var(--borda); }
-    .cabecalho-pagina .largura { padding-top: var(--e6); padding-bottom: var(--e6); }
-    .cabecalho-pagina:has(.migalhas) .largura { padding-top: var(--e5); }
+    /* Portal de clientes e família: a barra do alto é verde, sem barra lateral. */
+    /* Clients and family portal: the top bar is green, with no sidebar. */
+    .portal .topo { background: var(--primaria); --topo-ativo: rgb(255 255 255 / 0.16); --topo-borda: rgb(255 255 255 / 0.45); --topo-suave: #e3efec; }
+    .portal .topo .largura { min-height: 82px; }
+    .portal .quem .iniciais { display: none; }
+    .portal .quem { text-align: right; }
+    .portal .topo .sessao button { background: var(--cartao); border-color: var(--cartao); color: var(--texto); font-weight: 600; }
+    .portal .topo .sessao button:hover { background: var(--fundo); border-color: var(--fundo); color: var(--texto); }
+
+    /* Faixa branca no alto do conteúdo. Só existe ao lado da barra lateral. */
+    /* White strip at the top of the content. It only exists beside the sidebar. */
+    .barra { display: none; }
+
+    /* Tela larga, com alguém usando o sistema: a barra escura vira lateral e o conteúdo fica à direita. */
+    /* Wide screen, with someone signed in: the dark bar becomes a sidebar and the content sits to its right. */
+    @media (min-width: 1180px) {
+      body:not(.com-lateral) { --margem: 52px; }
+      body.com-lateral { display: grid; grid-template-columns: var(--lateral) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+      /* A barra ocupa a altura inteira da página; o conteúdo dela acompanha a rolagem. */
+      /* The bar spans the full page height; its content follows the scroll. */
+      .com-lateral .topo { grid-column: 1; grid-row: 1 / -1; }
+      .com-lateral .topo .largura { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: 0; padding: 26px 22px var(--e5); }
+      .com-lateral .marca { display: block; }
+      .com-lateral .marca a { display: block; line-height: 1.25; }
+      .com-lateral .marca-sub { display: block; margin-top: 2px; }
+      .com-lateral .marca .selo { display: none; }
+      .com-lateral .gaveta { display: flex; flex-direction: column; margin-top: 34px; }
+      .com-lateral .gaveta .rotulo-menu { display: block; margin-bottom: 10px; }
+      .com-lateral .menu { flex-direction: column; flex-wrap: nowrap; gap: var(--e3); }
+      .com-lateral .menu a { padding: 10px var(--e4); }
+      .com-lateral .sessao { display: block; margin: var(--e5) 0 0; }
+      .com-lateral .quem { display: block; }
+      .com-lateral .quem .iniciais { display: none; }
+      .com-lateral .quem .rotulo-perfil { display: block; margin-bottom: 6px; }
+      .com-lateral .quem .papel-de { margin-top: 2px; }
+      .com-lateral .sessao form { margin-top: var(--e4); }
+      .com-lateral .topo .sessao button {
+        width: 100%;
+        justify-content: flex-start;
+        min-height: 42px;
+        padding: 10px var(--e4);
+        border-color: transparent;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+      .com-lateral .topo .sessao button:hover { background: rgb(255 255 255 / 0.08); border-color: transparent; }
+      .com-lateral .barra {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--e4);
+        min-height: 60px;
+        padding: var(--e2) var(--margem);
+        background: var(--cartao);
+        border-bottom: 1px solid var(--borda);
+        font-weight: 600;
+      }
+      .barra-direita { display: flex; align-items: center; gap: var(--e4); font-size: 0.875rem; }
+      .com-lateral main { grid-column: 2; grid-row: 2; }
+      .com-lateral footer { grid-column: 2; grid-row: 3; }
+    }
+
+    .cabecalho-pagina .largura { padding-top: 28px; }
     .titulo-pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e3) var(--e5); }
     .titulo-pagina > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3) var(--e4); min-width: 0; }
-    .lead { max-width: 68ch; margin: var(--e2) 0 0; font-size: 1.0625rem; color: var(--texto-suave); }
+    .lead { max-width: 72ch; margin: var(--e3) 0 0; font-size: 0.9375rem; color: var(--texto-suave); }
     .cabecalho-pagina .selo { margin-top: var(--e4); }
     .titulo-pagina .selo { margin-top: 0; }
-    .migalhas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e2); margin: 0 0 var(--e3); padding: 0; list-style: none; font-size: 0.875rem; color: var(--texto-suave); }
-    .migalhas li { display: flex; align-items: center; gap: var(--e2); }
-    .migalhas .icone { width: 0.875rem; height: 0.875rem; color: var(--campo); }
+    /* Caminho até a página: os níveis ficam separados por uma barra, que não é lida em voz alta. */
+    /* Path to the page: the levels are separated by a slash, which is not read aloud. */
+    .migalhas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) 6px; margin: 0 0 var(--e3); padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: var(--primaria); }
+    .migalhas li { display: flex; align-items: center; gap: 6px; }
+    .migalhas a { font-weight: 600; text-decoration: none; }
+    .migalhas a:hover { text-decoration: underline; }
+    .migalhas .icone { display: none; }
+    .migalhas li + li::before { content: "/"; content: "/" / ""; color: var(--texto); }
 
     main { flex: 1 0 auto; }
     /* O conteúdo recebe o foco quando alguém usa "Pular para o conteúdo"; ele não é um controle, então não ganha contorno. */
     /* The content takes focus when someone uses "Skip to content"; it is not a control, so it gets no outline. */
     main:focus-visible { outline: none; }
-    .corpo { padding-top: var(--e6); padding-bottom: 64px; }
+    .corpo { padding-top: 20px; padding-bottom: 64px; }
     .corpo > :first-child, .principal > :first-child, .lateral > :first-child,
     .texto > :first-child, .estreita > :first-child, .formulario > :first-child { margin-top: 0; }
-    .colunas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--e6); align-items: start; }
+    .colunas { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 22px; align-items: start; }
     .principal { min-width: 0; }
     .lateral { display: grid; gap: var(--e5); }
     .lateral h2 { margin: 0; font-size: 1.0625rem; }
@@ -256,7 +345,7 @@
     .vazio { margin: 0; padding: var(--e5); border: 1px dashed var(--borda); border-radius: var(--raio); color: var(--texto-suave); text-align: center; }
     .voltar { margin: var(--e6) 0 0; font-size: 0.9375rem; }
 
-    footer { border-top: 1px solid var(--borda); font-size: 0.875rem; color: var(--texto-suave); }
+    footer { border-top: 1px solid var(--borda); font-size: 0.8125rem; color: var(--texto-suave); }
     footer .largura { padding-top: var(--e5); padding-bottom: var(--e5); }
     footer p { margin: 0; max-width: 80ch; }
 
@@ -271,7 +360,7 @@
       align-items: center;
       justify-content: center;
       gap: var(--e2);
-      min-height: 40px;
+      min-height: 42px;
       padding: var(--e2) var(--e4);
       border: 1px solid var(--primaria);
       border-radius: var(--raio-menor);
@@ -279,7 +368,7 @@
       color: var(--sobre-primaria);
       font: inherit;
       font-size: 0.9375rem;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1.25;
       text-align: center;
       text-decoration: none;
@@ -288,11 +377,15 @@
     }
     button:hover, a.botao:hover { background: var(--primaria-forte); border-color: var(--primaria-forte); color: var(--sobre-primaria); }
     button:active, a.botao:active { transform: translateY(1px); }
-    button.secundario, a.botao.secundario { background: var(--cartao); color: var(--primaria); border-color: var(--campo); }
-    button.secundario:hover, a.botao.secundario:hover { background: var(--primaria-fundo); border-color: var(--primaria); color: var(--primaria-forte); }
-    button.discreto, a.botao.discreto { background: transparent; border-color: transparent; color: var(--primaria); }
-    button.discreto:hover, a.botao.discreto:hover { background: var(--suave); border-color: transparent; color: var(--primaria-forte); }
-    button.pequeno, a.botao.pequeno { min-height: 34px; padding: 6px var(--e3); font-size: 0.875rem; }
+    button.secundario, a.botao.secundario { background: var(--cartao); color: var(--texto); border-color: var(--borda); }
+    button.secundario:hover, a.botao.secundario:hover { background: var(--fundo); border-color: var(--campo); color: var(--texto); }
+    button.discreto, a.botao.discreto { background: var(--cartao); border-color: transparent; color: var(--primaria); }
+    button.discreto:hover, a.botao.discreto:hover { background: var(--primaria-fundo); border-color: transparent; color: var(--primaria-forte); }
+    /* Ação que encerra ou cancela: contorno vermelho, para não se confundir com a ação principal. */
+    /* Action that closes or cancels: red outline, so it is never mistaken for the primary action. */
+    button.perigo, a.botao.perigo { background: var(--cartao); color: var(--erro); border-color: var(--erro); }
+    button.perigo:hover, a.botao.perigo:hover { background: var(--erro-fundo); border-color: var(--erro); color: var(--erro); }
+    button.pequeno, a.botao.pequeno { min-height: 36px; padding: 6px var(--e3); font-size: 0.875rem; }
     button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
     /* Depois do clique, o botão mostra que o envio está em curso e não aceita outro. */
     /* After the click, the button shows the submission is under way and takes no other. */
@@ -309,7 +402,7 @@
     @keyframes girar { to { transform: rotate(360deg); } }
     .topo button.secundario { background: transparent; color: var(--topo-texto); border-color: var(--topo-borda); }
     .topo button.secundario:hover { background: rgb(255 255 255 / 0.1); border-color: var(--topo-suave); color: var(--topo-texto); }
-    .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e5); }
+    .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: var(--e5); }
 
     /* ------------------------------------------------------------------ */
     /* 5. Cartão. Simples, ou "em-partes" com cabeçalho, conteúdo e rodapé. */
@@ -326,16 +419,24 @@
       box-shadow: var(--sombra);
     }
     .cartao > * { margin: 0; min-width: 0; }
+    .cartao > h2 { font-size: 1.25rem; }
     .cartao.em-partes { gap: 0; padding: 0; }
-    .cartao-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); padding: var(--e4) var(--e5); }
+    .cartao-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); padding: 20px var(--e5) var(--e4); }
     .cartao-cabecalho .meta { flex-basis: 100%; margin: 0; }
-    .cartao-cabecalho h2 { margin: 0; font-size: 1.0625rem; }
+    .cartao-cabecalho h2 { margin: 0; font-size: 1.25rem; }
     .cartao-parte { display: grid; gap: var(--e3); padding: var(--e4) var(--e5); border-top: 1px solid var(--linha); }
     .cartao-parte > * { margin: 0; min-width: 0; }
     .cartao-parte.fundo-suave { background: var(--fundo); }
     .cartao-parte:last-child { border-radius: 0 0 var(--raio) var(--raio); }
     .meta { font-size: 0.875rem; color: var(--texto-suave); }
     .justo { justify-self: start; }
+    /* Porta de entrada: um cartão por área, com a cor da barra daquela área no alto. */
+    /* Front door: one card per area, with that area's bar colour at the top. */
+    .areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--e4); margin: 0; padding: 0; list-style: none; }
+    .area { align-content: start; height: 100%; border-top: 6px solid var(--topo); }
+    .area-portal { border-top-color: var(--primaria); }
+    .area h2 { font-family: var(--letra-titulo); font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+    .area .botao { margin-top: var(--e2); }
 
     /* ------------------------------------------------------------------ */
     /* 6. Selo: rótulo curto de estado. O tom vem da classe ao lado. */
@@ -345,14 +446,14 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 2px 10px;
-      border: 1px solid var(--linha);
+      padding: 4px 10px;
+      border: 1px solid transparent;
       border-radius: var(--raio-menor);
       background: var(--suave);
-      color: var(--texto-suave);
+      color: var(--neutro-texto);
       font-size: 0.8125rem;
       font-weight: 600;
-      line-height: 1.5;
+      line-height: 1.4;
     }
     .selo .icone { width: 0.875rem; height: 0.875rem; }
     .selo-ok { background: var(--ok-fundo); border-color: var(--ok-borda); color: var(--ok-texto); }
@@ -360,6 +461,7 @@
     .selo-erro { background: var(--erro-fundo); border-color: var(--erro-borda); color: var(--erro-texto); }
     .selo-contorno { background: var(--cartao); border-color: var(--borda); font-weight: 500; white-space: nowrap; }
     .topo .selo { background: transparent; border-color: var(--topo-borda); color: var(--topo-suave); font-weight: 500; }
+    .selo-info { background: var(--info-fundo); color: var(--info-texto); }
 
     /* ------------------------------------------------------------------ */
     /* 7. Avisos da página: atenção, erro e troca de perfil. */
@@ -370,9 +472,9 @@
       align-items: flex-start;
       gap: var(--e3);
       margin: 0 0 var(--e5);
-      padding: var(--e3) var(--e4);
+      padding: 14px var(--e4);
       border: 1px solid;
-      border-radius: var(--raio);
+      border-radius: var(--raio-menor);
       font-size: 0.9375rem;
     }
     .aviso > .icone, .erros > .icone, .troca > .icone { margin-top: 3px; }
@@ -384,7 +486,7 @@
     .erros ul { margin: var(--e1) 0 0; padding-left: 1.25rem; }
     /* Troca de perfil: aparece uma vez. O fundo começa mais forte e assenta em pouco mais de um segundo. */
     /* Profile switch: shown once. The background starts stronger and settles in a little over a second. */
-    .troca { position: relative; background: var(--primaria-fundo); border-color: #b9c7ee; color: var(--primaria-forte); }
+    .troca { position: relative; background: var(--info-fundo); border-color: var(--info-fundo); color: var(--info-texto); }
     .troca > * { position: relative; }
     /* O destaque é uma camada por cima do fundo que some só com opacidade, sem redesenhar a página. */
     /* The highlight is a layer over the background that fades with opacity only, with no page repaint. */
@@ -392,9 +494,9 @@
       content: "";
       position: absolute;
       inset: -1px;
-      border: 1px solid var(--primaria);
+      border: 1px solid var(--info-texto);
       border-radius: inherit;
-      background: #c7d5f8;
+      background: #c9d9f3;
       opacity: 0;
       pointer-events: none;
       animation: assentar 1400ms var(--curva) 1;
@@ -413,9 +515,9 @@
       box-shadow: var(--sombra);
       scrollbar-color: var(--borda) transparent;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    th, td { padding: 10px var(--e4); text-align: left; vertical-align: top; }
-    th { background: var(--fundo); border-bottom: 1px solid var(--borda); font-size: 0.8125rem; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+    th, td { padding: 14px 22px; text-align: left; vertical-align: top; }
+    th { background: none; border-bottom: 1px solid var(--borda); font-size: 0.8125rem; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
     td { border-bottom: 1px solid var(--linha); }
     tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
     /* Cabeçalho de linha: o nome do item, com o mesmo peso de um dado em destaque. */
@@ -452,8 +554,8 @@
     input[type="text"], input[type="date"], select, textarea {
       display: block;
       width: 100%;
-      min-height: 40px;
-      padding: var(--e2) var(--e3);
+      min-height: 46px;
+      padding: 10px 14px;
       border: 1px solid var(--campo);
       border-radius: var(--raio-menor);
       background: var(--cartao);
@@ -475,10 +577,10 @@
       outline: 2px solid transparent;
       outline-offset: 2px;
       border-color: var(--anel);
-      box-shadow: 0 0 0 3px #c7d5f8;
+      box-shadow: 0 0 0 3px #cfe6dc;
     }
     input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--erro); }
-    ::placeholder { color: #64748b; opacity: 1; }
+    ::placeholder { color: #5f6d7c; opacity: 1; }
     .campo-curto { max-width: 320px; }
     .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e4); }
     .marcar { display: flex; align-items: flex-start; gap: var(--e3); max-width: 70ch; font-weight: 400; font-size: 0.9375rem; cursor: pointer; }
@@ -508,12 +610,12 @@
     /* 10. Data list (label and value) and option list with the action on the right. */
     /* ------------------------------------------------------------------ */
     .dados { display: grid; margin: 0; font-size: 0.9375rem; }
-    .dados > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--e3); padding: 10px 0; border-top: 1px solid var(--linha); }
-    .dados > div:first-child { border-top: 0; padding-top: 0; }
+    .dados > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--e3); padding: 6px 0; }
+    .dados > div:first-child { padding-top: 0; }
     .dados > div:last-child { padding-bottom: 0; }
     .rolagem + .dados { margin-top: var(--e4); }
     .dados dt { font-size: 0.875rem; color: var(--texto-suave); }
-    .dados dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+    .dados dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
     .opcoes { margin: 0; padding: 0; list-style: none; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
     .opcao {
@@ -630,27 +732,13 @@
       .opcao { grid-template-columns: minmax(0, 1fr) auto; }
       .opcao > :first-child { grid-column: 1 / -1; }
     }
-    /* Em tela média o menu desce inteiro para a segunda linha, alinhado à esquerda. */
-    /* Assim a marca e o perfil ficam sempre juntos na primeira linha, e nada cai sozinho para o canto. */
-    /* On medium screens the whole menu drops to the second row, left-aligned. */
-    /* So the brand and the profile always stay together on the first row, and nothing falls alone into a corner. */
-    @media (min-width: 641px) and (max-width: 1180px) {
-      .topo nav { order: 3; flex-basis: 100%; }
-      .topo .menu { margin-left: calc(-1 * var(--e3)); }
-    }
-    @media (max-width: 640px) {
-      :root { --margem: 20px; }
-      h1 { font-size: 1.625rem; }
-      h2 { margin-top: var(--e6); }
-      .cabecalho-pagina .largura { padding-top: var(--e5); padding-bottom: var(--e5); }
-      .corpo { padding-top: var(--e5); padding-bottom: var(--e7); }
-      .sessao { margin-left: 0; width: 100%; flex-wrap: nowrap; justify-content: space-between; }
-      .quem { min-width: 0; }
-      .sessao form { flex: none; }
-      /* No celular, o cabeçalho mostra só a marca e o botão do menu. Ao abrir, aparecem */
-      /* o perfil, os itens do menu e a troca de perfil, um abaixo do outro. */
-      /* On phones, the header shows only the brand and the menu button. When opened, the */
-      /* profile, the menu items and the profile switch appear, one below the other. */
+    /* Abaixo da largura da barra lateral, a barra escura fica no alto: a marca e o botão do menu. */
+    /* Ao abrir, aparecem o perfil, os itens do menu e a troca de perfil, um abaixo do outro. */
+    /* Below the sidebar width, the dark bar sits at the top: the brand and the menu button. */
+    /* When opened, the profile, the menu items and the profile switch appear, one below the other. */
+    @media (max-width: 1179px) {
+      .topo .largura { min-height: 64px; }
+      .com-lateral .marca-sub { display: none; }
       .js .abre-menu { display: inline-flex; margin-left: auto; }
       .js .gaveta { display: none; }
       .js .topo.aberto .gaveta {
@@ -663,13 +751,21 @@
         border-top: 1px solid rgb(255 255 255 / 0.14);
       }
       .js .gaveta .sessao { display: contents; }
-      .js .gaveta .quem { order: 1; }
+      .js .gaveta .quem { order: 1; text-align: left; }
       .js .gaveta .quem .iniciais { display: none; }
       .js .gaveta nav { order: 2; }
       .js .gaveta .sessao form { order: 3; }
       .js .gaveta .menu { flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0 calc(-1 * var(--e3)); }
       .js .gaveta .menu a { display: flex; align-items: center; min-height: 44px; font-size: 1rem; }
       .js .gaveta .sessao button { width: 100%; min-height: 44px; }
+    }
+    @media (max-width: 640px) {
+      :root { --margem: 20px; }
+      h1 { font-size: 1.875rem; }
+      h2 { margin-top: var(--e6); }
+      .cabecalho-pagina .largura { padding-top: var(--e5); }
+      .corpo { padding-top: var(--e4); padding-bottom: var(--e7); }
+      th, td { padding: 12px var(--e4); }
       /* Tabela só de leitura: mantém a largura das colunas e rola de lado dentro da própria área. */
       /* Read-only table: keeps the column widths and scrolls sideways inside its own area. */
       .rolagem table { min-width: 560px; }
@@ -706,7 +802,11 @@
     }
   </style>
 </head>
-<body>
+{# A equipe vê a barra lateral; clientes e família, a barra verde do portal. #}
+{# Quem ainda não entrou vê a barra escura no alto, ou a verde enquanto escolhe um perfil do portal. #}
+{# Staff see the sidebar; clients and family, the portal's green bar. #}
+{# Anyone not signed in yet sees the dark bar at the top, or the green one while picking a portal profile. #}
+<body{% if user.is_authenticated %} class="{% if user.papel == "assessor" or user.papel == "analista" or user.papel == "auditor" %}com-lateral{% else %}portal{% endif %}"{% elif area == "portal" %} class="portal"{% endif %}>
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
   {# Ícones do site, desenhados uma vez e reutilizados com <use>. #}
@@ -718,6 +818,7 @@
     <symbol id="i-erro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5h.01"/></symbol>
     <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
@@ -725,8 +826,11 @@
   <header class="topo">
     <div class="largura">
       <div class="marca">
-        <a href="{% url 'inicio' %}" translate="no">Your Registry</a>
+        <a href="{% url 'entrada' %}" translate="no">Your Registry</a>
         <span class="selo">Dados fictícios</span>
+        {# Nome da área: a equipe usa o painel da instituição; clientes e família, o portal de sucessão. #}
+        {# Area name: staff use the institution panel; clients and family, the succession portal. #}
+        <span class="marca-sub">{% if not user.is_authenticated %}{% if nome_da_area %}{{ nome_da_area }}{% else %}Sucessão de investimentos{% endif %}{% elif user.papel == "assessor" or user.papel == "analista" or user.papel == "auditor" %}Painel da Instituição{% else %}Portal de Sucessão{% endif %}</span>
       </div>
       {% if user.is_authenticated %}
         {# No celular, este botão abre e fecha o menu. As iniciais mostram quem está usando o sistema. #}
@@ -742,6 +846,7 @@
         {# The menu shows only what the signed-in role can open. #}
         {% with atual=request.resolver_match.url_name %}
           <nav aria-label="Principal">
+            <p class="rotulo-menu" aria-hidden="true">Área de trabalho</p>
             <ul class="menu">
               <li><a href="{% url 'painel' %}"{% if atual == "painel" %} aria-current="page"{% endif %}>Meu painel</a></li>
               {% if user.papel == "titular" %}
@@ -762,6 +867,7 @@
             <span class="iniciais" aria-hidden="true">{{ user.first_name|first }}{{ user.last_name|first }}</span>
             <span>
               <span class="so-leitor">Você está usando o sistema como</span>
+              <span class="rotulo-perfil" aria-hidden="true">Perfil em uso</span>
               <strong>{{ user.get_full_name }}</strong>
               <span class="papel-de">{{ user.get_papel_display }}{% if user.grupo_demo %}, {{ user.grupo_demo }}{% endif %}</span>
             </span>
@@ -775,6 +881,18 @@
       {% endif %}
     </div>
   </header>
+
+  {% if user.papel == "assessor" or user.papel == "analista" or user.papel == "auditor" %}
+    {# Faixa branca ao lado da barra lateral: a área, o aviso de dados fictícios e o papel de quem entrou. #}
+    {# White strip beside the sidebar: the area, the fictional-data notice and the role of who signed in. #}
+    <div class="barra">
+      <span aria-hidden="true">Painel da Instituição</span>
+      <span class="barra-direita">
+        <span class="selo">Dados fictícios</span>
+        <span aria-hidden="true">{{ user.get_papel_display }}</span>
+      </span>
+    </div>
+  {% endif %}
 
   {# O título da página fica dentro de <main>, para o atalho "Pular para o conteúdo" chegar nele. #}
   {# The page title sits inside <main>, so the "Skip to content" shortcut lands on it. #}
