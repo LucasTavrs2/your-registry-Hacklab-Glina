@@ -318,3 +318,51 @@ condições. A gravação da prova está em `cartorio/cancelamento.py`. Os teste
 estão em `tests/test_cancelamento.py`: cancelamento pelo titular e pela
 analista, tentativa por cada outro papel, e nada executado depois do
 cancelamento.
+
+## Duas ações ao mesmo tempo
+
+Duas pessoas podem agir no mesmo caso no mesmo instante. O sistema nunca fica
+em um estado que a tabela não prevê, porque toda operação que grava pega as
+travas na mesma ordem: primeiro o caso, depois os pedidos e, por último, a
+trilha de auditoria. Quem chega depois espera, e já enxerga o que o primeiro
+deixou.
+
+| Situação | O que acontece |
+| --- | --- |
+| Duas confirmações ao mesmo tempo | As duas contam, e o pedido avança para o parecer uma única vez |
+| A mesma pessoa responde duas vezes | Vale a primeira; a segunda é recusada |
+| Dois cliques para executar a saída | Uma saída executada; o segundo clique é recusado |
+| Contestação no instante em que o prazo vence | Vale um dos dois, nunca os dois |
+| Cancelamento enquanto o beneficiário executa a saída | Ou a saída acontece antes e fica, ou o pedido é encerrado; nada é executado depois do cancelamento |
+| Várias gravações na trilha ao mesmo tempo | As sequências não repetem nem pulam, e a cadeia de hash continua íntegra |
+
+Os testes estão em `tests/test_concorrencia.py`. Eles usam threads, cada uma
+com a própria conexão, em um banco PostgreSQL de verdade, e rodam cada
+situação três vezes seguidas. A verificação da trilha passa no fim de cada
+teste. Uma thread que espere uma trava por mais de 20 segundos faz o teste
+falhar, em vez de deixar a bateria parada.
+
+### O que estes testes encontraram
+
+Na primeira rodada, dois testes falharam com impasse (deadlock): o
+cancelamento pela analista enquanto os beneficiários agiam, e ações
+diferentes no mesmo caso ao mesmo tempo. O PostgreSQL percebia o impasse e
+desfazia uma das duas operações. Nenhum dado ficava errado, mas uma das
+pessoas recebia erro e precisava tentar de novo.
+
+A causa: cada registro da trilha aponta para o caso, o pedido e quem agiu.
+Ao gravar o registro, o banco confere se essas linhas existem e, para isso,
+pega nelas uma trava leve. Essa trava leve esperava pela trava de linha comum
+(`FOR UPDATE`) que outra operação segurava no caso. Assim, uma operação que
+já estava com a trava da trilha passava a esperar pelo caso, enquanto a outra,
+com o caso, esperava pela trilha. A ordem das travas escrita no código estava
+certa; quem saía da ordem era essa conferência feita pelo banco.
+
+A correção: toda trava de linha do sistema passou a ser
+`select_for_update(no_key=True)` (`FOR NO KEY UPDATE`). Ela continua
+impedindo duas alterações ao mesmo tempo na mesma linha, e deixa passar a
+conferência de existência. Isso é seguro porque nenhuma operação do andamento
+de um caso apaga linha nem muda coluna de chave (só o reinício da
+demonstração esvazia as tabelas, e ele existe apenas no modo de
+demonstração). O teste `tests/test_travas.py` lê o código e falha se alguém
+criar uma trava de linha sem `no_key=True`.

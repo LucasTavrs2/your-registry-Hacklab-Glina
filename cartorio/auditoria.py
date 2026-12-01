@@ -8,6 +8,15 @@ Para duas gravações ao mesmo tempo não usarem a mesma posição, a trilha tem
 uma trava própria. Ela é sempre a última trava de cada operação: quem mexe em
 vários pedidos trava todos antes de gravar o primeiro registro.
 
+Cada registro aponta para o caso, o pedido e quem agiu. Ao gravar, o
+PostgreSQL confere se essas linhas existem e, para isso, pega nelas uma trava
+leve. Essa trava leve espera por select_for_update() comum, e aí a trilha
+deixaria de ser a última trava: duas operações podiam ficar uma esperando a
+outra. Por isso toda trava de linha do sistema usa
+select_for_update(no_key=True), que impede duas alterações ao mesmo tempo e
+deixa essa conferência passar (ver tests/test_travas.py e
+tests/test_concorrencia.py).
+
 Audit trail: writing and verification (RF6).
 
 This is the only place that writes to the trail. Each event becomes a new
@@ -18,6 +27,15 @@ lives in cartorio/trilha.py.
 So that two simultaneous writes never take the same position, the trail has
 its own lock. It is always the last lock of each operation: code that touches
 several requests locks all of them before writing the first record.
+
+Each record points to the case, the request and whoever acted. When writing,
+PostgreSQL checks that those rows exist and, to do so, takes a light lock on
+them. That light lock waits for a plain select_for_update(), and then the
+trail would no longer be the last lock: two operations could end up waiting
+for each other. That is why every row lock in the system uses
+select_for_update(no_key=True), which prevents two simultaneous changes and
+lets that check through (see tests/test_travas.py and
+tests/test_concorrencia.py).
 """
 from collections import namedtuple
 

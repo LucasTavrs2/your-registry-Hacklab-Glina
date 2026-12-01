@@ -163,7 +163,7 @@ def responder(caso, pessoa, confirma, observacao=""):
     # já enxerga a primeira na hora de contar.
     # Locks the case: two simultaneous answers queue up, and the second one
     # already sees the first when counting.
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
 
     if not e_pessoa_de_confianca(travado, pessoa):
         raise PermissionDenied("Este perfil não foi indicado como pessoa de confiança neste caso.")
@@ -179,7 +179,7 @@ def responder(caso, pessoa, confirma, observacao=""):
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
-    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+    pedidos = list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
 
     resposta = Confirmacao.objects.create(
         caso=travado, pessoa=pessoa, confirma=bool(confirma), observacao=observacao.strip())

@@ -98,8 +98,8 @@ def cadastrar_representante(pedido, assessor, representante):
     if assessor is None or not papeis.pode(assessor.papel, trilha.CADASTRAR_REPRESENTANTE):
         raise PermissionDenied("Só o assessor cadastra o representante de um pedido.")
 
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
 
     falta = o_que_falta(travado)
     if falta is None:

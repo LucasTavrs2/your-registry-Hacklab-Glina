@@ -103,13 +103,13 @@ def cancelar_com_prova_de_vida(caso, titular, motivo):
     lack of a reason or because the case was already cancelled, the proof of
     life is not stored either.
     """
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
     if titular.pk != travado.titular_id or not papeis.pode(titular.papel, trilha.PROVA_DE_VIDA):
         raise PermissionDenied("Só o titular do caso faz a prova de vida.")
 
     # Trava os pedidos antes do primeiro registro na trilha, na mesma ordem das outras operações.
     # Locks the requests before the first trail record, in the same order as the other operations.
-    list(travado.pedidos.select_for_update().order_by("id"))
+    list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
 
     _, criada = ProvaDeVida.objects.get_or_create(caso=travado, defaults={"titular": titular})
     if criada:

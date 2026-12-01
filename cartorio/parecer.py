@@ -268,8 +268,8 @@ def emitir_parecer(pedido, data_referencia=None):
     """
     # Trava o caso e depois o pedido, na mesma ordem das outras operações.
     # Locks the case and then the request, in the same order as the other operations.
-    caso = Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    caso = Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
     if travado.estado != estados.EM_PARECER:
         return travado
 
@@ -319,8 +319,8 @@ def registrar_revisao(pedido, analista, aprovada, justificativa):
     if not justificativa:
         raise CondicaoNaoAtendida("Escreva a justificativa da revisão.")
 
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
     if not aguarda_revisao(travado):
         raise CondicaoNaoAtendida("Este pedido não tem revisão de analista pendente.")
 

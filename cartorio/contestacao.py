@@ -117,8 +117,8 @@ def contestar(pedido, autor, motivo):
 
     # Trava o caso e depois o pedido, na mesma ordem das outras operações.
     # Locks the case and then the request, in the same order as the other operations.
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
 
     conferir(travado, estados.CONTESTAR, autor)
     Contestacao.objects.create(pedido=travado, autor=autor, motivo=motivo)
@@ -140,8 +140,8 @@ def decidir(pedido, analista, aceita, justificativa):
     justificativa = _texto(justificativa, "a justificativa da decisão")
     acao = estados.ACEITAR_CONTESTACAO if aceita else estados.REJEITAR_CONTESTACAO
 
-    Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
 
     conferir(travado, acao, analista)
     contestacao = Contestacao.objects.filter(pedido_id=travado.pk).first()
@@ -171,8 +171,8 @@ def _vencer(pedido):
     Releases a request whose deadline passed with no contestation. Returns the
     request, or None when nothing changed.
     """
-    caso = Caso.objects.select_for_update().get(pk=pedido.caso_id)
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    caso = Caso.objects.select_for_update(no_key=True).get(pk=pedido.caso_id)
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
     limite = travado.contestacao_ate
     if travado.estado != estados.PRAZO_CONTESTACAO or limite is None:
         return None
@@ -219,7 +219,7 @@ def preencher_prazos_antigos():
     once; running it again changes nothing.
     """
     preenchidos = 0
-    antigos = Pedido.objects.select_for_update().filter(
+    antigos = Pedido.objects.select_for_update(no_key=True).filter(
         estado=estados.PRAZO_CONTESTACAO, contestacao_ate__isnull=True)
     for pedido in antigos.order_by("id"):
         aprovacao = pedido.transicoes.filter(numero=7).order_by("-id").first()
@@ -287,7 +287,7 @@ def adiantar_relogio(caso, dias, autor):
     if isinstance(dias, bool) or not isinstance(dias, int) or not 1 <= dias <= MAXIMO_DE_DIAS_POR_VEZ:
         raise CondicaoNaoAtendida(f"Informe de 1 a {MAXIMO_DE_DIAS_POR_VEZ} dias.")
 
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
     if travado.cancelado_em is not None:
         raise CondicaoNaoAtendida("Este caso foi cancelado.")
     if travado.dias_adiantados + dias > MAXIMO_DE_DIAS_NO_CASO:
@@ -295,7 +295,7 @@ def adiantar_relogio(caso, dias, autor):
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
-    list(travado.pedidos.select_for_update().order_by("id"))
+    list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
 
     travado.dias_adiantados += dias
     travado.save(update_fields=["dias_adiantados"])

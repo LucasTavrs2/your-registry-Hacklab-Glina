@@ -261,7 +261,7 @@ def abrir_caso(titular, comunicado_por, relato=""):
     """
     # Trava a linha do titular: o cadastro não muda e ninguém abre outro caso no meio.
     # Locks the holder's row: the registration does not change and nobody opens another case meanwhile.
-    Usuario.objects.select_for_update().get(pk=titular.pk)
+    Usuario.objects.select_for_update(no_key=True).get(pk=titular.pk)
 
     versao = versao_vigente(titular)
     if titular.papel != Usuario.Papel.TITULAR or versao is None:
@@ -545,7 +545,9 @@ def _aplicar(pedido, acao, autor, detalhe):
     # e a segunda já enxerga o estado deixado pela primeira.
     # Reads the request again, locked: two simultaneous actions queue up, and
     # the second one already sees the state left by the first.
-    travado = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    # no_key=True: a trava não segura a gravação da trilha, que só confere se o pedido existe (ver cartorio/auditoria.py).
+    # no_key=True: the lock does not hold back the trail write, which only checks that the request exists (see cartorio/auditoria.py).
+    travado = Pedido.objects.select_for_update(no_key=True).get(pk=pedido.pk)
 
     linha = _conferir(travado, acao, autor)
     if acao == estados.CONTESTAR:
@@ -622,7 +624,7 @@ def cancelar_caso(caso, autor, motivo):
     closed is left untouched. In the same operation, it stores in the outbox
     the cancellation notice of each closed request, without the reason.
     """
-    travado = Caso.objects.select_for_update().get(pk=caso.pk)
+    travado = Caso.objects.select_for_update(no_key=True).get(pk=caso.pk)
 
     linha = estados.transicao(estados.EVENTO_COMUNICADO, estados.CANCELAR_CASO)
     _conferir_autor(linha, vinculos_no_caso(travado, autor), autor)
@@ -640,7 +642,7 @@ def cancelar_caso(caso, autor, motivo):
 
     # Trava todos os pedidos antes do primeiro registro na trilha (ver cartorio/auditoria.py).
     # Locks every request before the first trail record (see cartorio/auditoria.py).
-    pedidos = list(travado.pedidos.select_for_update().order_by("id"))
+    pedidos = list(travado.pedidos.select_for_update(no_key=True).order_by("id"))
     em_andamento = [pedido for pedido in pedidos if not pedido.finalizado]
     if not em_andamento:
         raise CondicaoNaoAtendida("Não há pedido em andamento neste caso.")

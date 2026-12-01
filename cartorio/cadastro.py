@@ -196,7 +196,7 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     # e para a comparação com a versão vigente não ficar desatualizada.
     # Locks the holder's row so two simultaneous changes cannot take the same number
     # and the comparison with the current version does not go stale.
-    Usuario.objects.select_for_update().get(pk=titular.pk)
+    Usuario.objects.select_for_update(no_key=True).get(pk=titular.pk)
     vigente = versao_vigente(titular)
 
     motivo = motivo.strip()
@@ -261,7 +261,7 @@ def trocar_pessoas_de_confianca(titular, criada_por, pessoas_confianca, motivo):
     if criada_por.pk != titular.pk or not papeis.pode(criada_por.papel, trilha.ALTERAR_CADASTRO):
         raise PermissionDenied("Só o titular pode alterar o próprio cadastro.")
 
-    Usuario.objects.select_for_update().get(pk=titular.pk)
+    Usuario.objects.select_for_update(no_key=True).get(pk=titular.pk)
     vigente = versao_vigente(titular)
     if vigente is None:
         raise CadastroInvalido(["Indique os beneficiários antes de trocar as pessoas de confiança."])
