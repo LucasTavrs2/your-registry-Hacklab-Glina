@@ -191,6 +191,6 @@ infraestrutura. Nenhum código do produto foi escrito antes de 28/11, às 9h.
 
 ## Time, créditos e licença
 
-- Time: Lucas Tavares, Pablo Darma, (a completar).
+- Time: Lucas Tavares e Pablo Darma.
 - Licença: [MIT](LICENSE).
 - A personagem Lina e a marca Hacklab Glina pertencem à Glina.
