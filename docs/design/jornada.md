@@ -4,20 +4,24 @@ Este mapa mostra o caminho de cada pessoa no Your Registry, do aviso do
 falecimento até a escolha do que fazer com a parte que cabe a cada
 beneficiário. As pessoas, os países e as regras são fictícios.
 
+As telas de cada passo estão em [telas.md](telas.md) e a organização do
+código em [arquitetura.md](arquitetura.md).
+
 O arquivo é editável: os dois diagramas abaixo são texto, em Mermaid, e o
 GitHub desenha os dois ao abrir esta página. Depois de mudar o texto, gere as
 imagens de novo com:
 
 ```
-npx @mermaid-js/mermaid-cli -i docs/design/jornada.md -o docs/design/jornada.png -b white
+npx @mermaid-js/mermaid-cli -i docs/design/jornada.md -o docs/design/jornada.png -b white -s 3
 ```
 
-O comando cria `jornada-1.png` (a jornada) e `jornada-2.png` (os dois países).
+O comando cria `jornada-1.png` (a jornada), `jornada-2.png` (os desvios) e
+`jornada-3.png` (os três países).
 
 ## Quem aparece
 
-- **Titular:** indica os beneficiários, os percentuais e três pessoas de confiança.
-- **Assessor:** comunica o falecimento e acompanha os casos.
+- **Titular:** indica os beneficiários, os percentuais e três pessoas de confiança. Se a comunicação estiver errada, faz a prova de vida e cancela o caso.
+- **Assessor:** comunica o falecimento, acompanha os casos e cadastra o representante quando a regra exige.
 - **Beneficiário ou representante legal:** recebe o aviso, prova quem é, envia os documentos e escolhe a saída.
 - **Pessoas de confiança:** confirmam ou não o falecimento, cada uma em separado.
 - **Estrutura de investimento:** o sistema, o motor de regras e o analista.
@@ -141,11 +145,78 @@ flowchart TB
 
 ![Jornada do aviso à escolha final, por papel](jornada-1.png)
 
-## O que muda entre Alvor e Brisa
+## Quando o caminho desvia
 
-O exemplo usa a família Mendes: o Tiago mora em Alvor e a Clara mora em
-Brisa. A estrutura de investimento fica em Alvor. Em amarelo está o que é
-diferente para a Clara.
+A jornada acima é o caminho em que tudo dá certo. Estes são os três desvios
+que o sistema trata, cada um com as telas próprias.
+
+```mermaid
+flowchart TB
+    subgraph desvioErrada ["A comunicação estava errada"]
+        direction LR
+        errAviso["O painel do titular avisa do caso aberto em seu nome"]
+        errProva("Titular faz a prova de vida e informa o motivo")
+        errFim(["Caso cancelado: pedidos em andamento encerrados"])
+        errAviso --> errProva --> errFim
+    end
+
+    subgraph desvioConfirmacao ["As pessoas de confiança não confirmam"]
+        direction LR
+        conConta["O sistema percebe que a confirmação ficou impossível"]
+        conAlerta["O painel da analista lista o caso"]
+        conCancela("Analista cancela o caso, com motivo")
+        conFim(["Caso cancelado: pedidos em andamento encerrados"])
+        conConta --> conAlerta --> conCancela --> conFim
+    end
+
+    subgraph desvioRepresentante ["O parecer pede um representante"]
+        direction LR
+        repParecer["O parecer aponta a falta e cita a regra"]
+        repLei{{"Menor de idade ou país de recebimento indireto"}}
+        repCadastra("Assessor cadastra o representante")
+        repNovo["O motor de regras avalia o pedido de novo"]
+        repLei -.-> repParecer
+        repParecer --> repCadastra --> repNovo
+    end
+
+    desvioErrada ~~~ desvioConfirmacao
+    desvioConfirmacao ~~~ desvioRepresentante
+
+    classDef humano fill:#C2E5FF,stroke:#3DADFF,color:#1E1E1E
+    classDef automatico fill:#D9D9D9,stroke:#8C8C8C,color:#1E1E1E
+    classDef lei fill:#FFECBD,stroke:#E8A302,color:#1E1E1E
+    classDef fim fill:#FFCDC2,stroke:#FF7556,color:#1E1E1E
+    class errProva,conCancela,repCadastra humano
+    class errAviso,conConta,conAlerta,repParecer,repNovo automatico
+    class repLei lei
+    class errFim,conFim fim
+    style desvioErrada fill:#F5F5F5,stroke:#B3B3B3
+    style desvioConfirmacao fill:#F5F5F5,stroke:#B3B3B3
+    style desvioRepresentante fill:#F5F5F5,stroke:#B3B3B3
+```
+
+![Os três desvios da jornada](jornada-2.png)
+
+- **A comunicação estava errada.** O titular está vivo: ele mesmo cancela o
+  caso depois da prova de vida. Quem já tinha um pedido em andamento recebe um
+  aviso do cancelamento, sem o motivo. Um pedido já executado não muda.
+- **As pessoas de confiança não confirmam.** Quando as respostas negativas
+  tornam a confirmação impossível, a analista cancela o caso com motivo. A
+  equipe nunca indica outras pessoas de confiança no lugar das do titular.
+- **O parecer pede um representante.** O representante legal do menor ou o
+  representante local do recebimento indireto é cadastrado pelo assessor, e o
+  parecer novo diz quem recebe.
+
+Antes do evento, o titular também pode revogar uma indicação ou trocar uma
+pessoa de confiança, sempre com motivo. Isso cria uma versão nova do
+cadastro, e um caso já aberto continua com a versão do dia da comunicação.
+As regras de cada desvio estão em [estados.md](../estados.md).
+
+## O que muda entre os três países
+
+O exemplo usa a família Mendes: o Tiago mora em Alvor, a Clara mora em Brisa
+e a Sofia mora em Costa Nova. A estrutura de investimento fica em Alvor. Em
+amarelo está o que é diferente do Tiago.
 
 ```mermaid
 flowchart TB
@@ -156,7 +227,8 @@ flowchart TB
         alvRevisao["Sem revisão de analista"]
         alvPrazo["Prazo de contestação de 30 dias"]
         alvReceb["Recebe direto"]
-        alvDocs --> alvConf --> alvRevisao --> alvPrazo --> alvReceb
+        alvSaidas["Portabilidade ou resgate"]
+        alvDocs --> alvConf --> alvRevisao --> alvPrazo --> alvReceb --> alvSaidas
     end
 
     subgraph brisa ["Brisa: Clara, 58 anos, 50% do investimento"]
@@ -166,44 +238,65 @@ flowchart TB
         briRevisao["Revisão de analista obrigatória"]
         briPrazo["Prazo de contestação de 45 dias"]
         briReceb["Recebe por um representante local"]
-        briDocs --> briConf --> briRevisao --> briPrazo --> briReceb
+        briSaidas["Portabilidade ou resgate"]
+        briDocs --> briConf --> briRevisao --> briPrazo --> briReceb --> briSaidas
+    end
+
+    subgraph costaNova ["Costa Nova: Sofia, 25 anos, 20% do investimento"]
+        direction LR
+        cnvDocs["3 documentos: os de Alvor"]
+        cnvConf["3 de 3 confirmações"]
+        cnvRevisao["Sem revisão de analista"]
+        cnvPrazo["Prazo de contestação de 60 dias"]
+        cnvReceb["Recebe direto"]
+        cnvSaidas["Só portabilidade"]
+        cnvDocs --> cnvConf --> cnvRevisao --> cnvPrazo --> cnvReceb --> cnvSaidas
     end
 
     alvor ~~~ brisa
+    brisa ~~~ costaNova
 
     classDef igual fill:#D9D9D9,stroke:#8C8C8C,color:#1E1E1E
     classDef diferente fill:#FFECBD,stroke:#E8A302,color:#1E1E1E
-    class alvDocs,alvConf,alvRevisao,alvPrazo,alvReceb,briConf igual
-    class briDocs,briRevisao,briPrazo,briReceb diferente
+    class alvDocs,alvConf,alvRevisao,alvPrazo,alvReceb,alvSaidas,briConf,briSaidas,cnvDocs,cnvRevisao,cnvReceb igual
+    class briDocs,briRevisao,briPrazo,briReceb,cnvConf,cnvPrazo,cnvSaidas diferente
     style alvor fill:#F5F5F5,stroke:#B3B3B3
     style brisa fill:#F5F5F5,stroke:#B3B3B3
+    style costaNova fill:#F5F5F5,stroke:#B3B3B3
 ```
 
-![Diferenças entre Alvor e Brisa](jornada-2.png)
+![Diferenças entre Alvor, Brisa e Costa Nova](jornada-3.png)
 
-| Item da regra | Alvor | Brisa |
-|---|---|---|
-| Documentos | Atestado de óbito, documento de identidade e prova facial | Os três de Alvor e o comprovante de vínculo |
-| Confirmações das pessoas de confiança | 2 de 3 | 2 de 3 |
-| Revisão de analista | Não exige | Exige |
-| Prazo de contestação | 30 dias | 45 dias |
-| Recebimento | Direto ao beneficiário | Indireto, por um representante local |
-| Maioridade | 18 anos | 21 anos |
-| Beneficiário menor | Precisa de representante e só pode pedir portabilidade | Precisa de representante e só pode pedir portabilidade |
-| Saídas para adulto | Portabilidade ou resgate | Portabilidade ou resgate |
-| Penalidade de resgate | 5% até 12 meses do aporte, 2% até 24 meses, depois zero | 8% até 12 meses do aporte, 3% até 24 meses, depois zero |
+| Item da regra | Alvor | Brisa | Costa Nova |
+|---|---|---|---|
+| Documentos | Atestado de óbito, documento de identidade e prova facial | Os três de Alvor e o comprovante de vínculo | Os três de Alvor |
+| Confirmações das pessoas de confiança | 2 de 3 | 2 de 3 | 3 de 3 |
+| Revisão de analista | Não exige | Exige | Não exige |
+| Prazo de contestação | 30 dias | 45 dias | 60 dias |
+| Recebimento | Direto ao beneficiário | Indireto, por um representante local | Direto ao beneficiário |
+| Maioridade | 18 anos | 21 anos | 21 anos |
+| Beneficiário menor | Precisa de representante e só pode pedir portabilidade | Precisa de representante e só pode pedir portabilidade | Precisa de representante e só pode pedir portabilidade |
+| Saídas para adulto | Portabilidade ou resgate | Portabilidade ou resgate | Só portabilidade |
+| Penalidade de resgate | 5% com menos de 12 meses do aporte, 2% de 12 a menos de 24 meses, depois zero | 8% e 3% nas mesmas faixas, depois zero | 10% e 4% nas mesmas faixas, depois zero |
 
 Quando a estrutura e o beneficiário estão em países diferentes, vale a
 exigência mais restritiva, item por item: os documentos se somam, e só ficam
 as saídas que os dois países permitem. A penalidade de resgate segue o país
-da estrutura. Os valores vêm de `regras/ALV.yaml` e `regras/BRI.yaml`.
+da estrutura. Os valores vêm de `regras/ALV.yaml`, `regras/BRI.yaml` e
+`regras/CNV.yaml`.
 
-## O que o protótipo já faz
+Costa Nova entrou depois de o sistema estar pronto, só com o arquivo de regra
+e sem mudar código (ver [regras.md](../regras.md)).
 
-Já existem as telas e as regras para o cadastro do titular, a comunicação do
-falecimento, os avisos, a prova de identidade com envio de documentos, as
-confirmações, o parecer do motor de regras e a revisão do analista.
+## O que o protótipo faz
 
-Ainda entram: o relógio do prazo de contestação, a contestação julgada pelo
-analista, a escolha entre portabilidade e resgate, o recebimento por
-representante local e as regras de um terceiro país.
+Todos os passos do mapa têm tela e regra no sistema publicado: o cadastro do
+titular em versões, a comunicação do falecimento, os avisos, a prova de
+identidade com envio de documentos, as confirmações, o parecer do motor de
+regras, a revisão do analista, o prazo de contestação com relógio de teste,
+a contestação julgada pelo analista, a escolha entre portabilidade e resgate,
+o representante legal e o representante local, a prova de vida com o
+cancelamento do caso e as regras de três países.
+
+Os envios de documento, a prova facial, a prova de vida, as mensagens e a
+liquidação são simulados, e cada tela diz isso.
