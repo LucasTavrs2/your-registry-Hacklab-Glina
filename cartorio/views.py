@@ -21,7 +21,8 @@ from cartorio.cadastro import (
     TOTAL_PESSOAS_CONFIANCA,
     CadastroInvalido,
     criar_versao,
-    historico_com_revogacoes,
+    historico_do_cadastro,
+    trocar_pessoas_de_confianca,
     versao_vigente,
 )
 from cartorio.cancelamento import (
@@ -32,7 +33,9 @@ from cartorio.cancelamento import (
 )
 from cartorio.confirmacoes import (
     casos_aguardando_resposta,
+    casos_sem_confirmacao_possivel,
     e_pessoa_de_confianca,
+    pedidos_sem_confirmacao_possivel,
     responder,
     situacao_das_confirmacoes,
 )
@@ -254,11 +257,30 @@ def painel(request):
             pedidos_aguardando_decisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
+        # RF13: casos em que as pessoas de confiança já não bastam para confirmar. A analista decide o cancelamento.
+        # RF13: cases in which the trusted people are no longer enough to confirm. The analyst decides on the cancellation.
+        "sem_confirmacao": (
+            casos_sem_confirmacao_possivel() if request.user.papel == Usuario.Papel.ANALISTA else []),
         # RF12: o titular com caso aberto em seu nome vê o alerta e o caminho da prova de vida.
         # RF12: a holder with a case open in their name sees the alert and the way to the proof of life.
         "em_meu_nome": _caso_em_nome_de(request.user),
     }
     return render(request, "cartorio/painel.html", contexto)
+
+
+def _ainda_seguem(caso, ids_parados):
+    """Pedidos em andamento do caso que não estão parados por falta de confirmação.
+
+    O cancelamento do caso encerra também esses pedidos, e a tela avisa disso.
+
+    Ongoing requests of the case that are not stopped for lack of confirmation.
+
+    Cancelling the case closes these requests too, and the screen warns about it.
+    """
+    return [
+        pedido for pedido in caso.pedidos.select_related("beneficiario").order_by("id")
+        if not pedido.finalizado and pedido.pk not in ids_parados
+    ]
 
 
 def _caso_em_nome_de(usuario):
@@ -289,7 +311,7 @@ def cadastro(request):
         "vigente": versao_vigente(request.user),
         # RF12: cada linha do histórico diz quem teve a indicação revogada naquela versão.
         # RF12: each history row says whose nomination was revoked in that version.
-        "historico": historico_com_revogacoes(request.user),
+        "historico": historico_do_cadastro(request.user),
         "posicao": getattr(request.user, "posicao", None),
         "em_meu_nome": _caso_em_nome_de(request.user),
     }
@@ -304,9 +326,17 @@ def cadastro_versao(request, numero):
     """
     versao = get_object_or_404(VersaoCadastro, titular=request.user, numero=numero)
     vigente = versao_vigente(request.user)
-    revogadas = next(
-        (linha["revogadas"] for linha in historico_com_revogacoes(request.user) if linha["versao"].pk == versao.pk), [])
-    contexto = {"versao": versao, "vigente": vigente, "revogadas": revogadas}
+    mudancas = next(
+        (linha for linha in historico_do_cadastro(request.user) if linha["versao"].pk == versao.pk), {})
+    contexto = {
+        "versao": versao,
+        "vigente": vigente,
+        "revogadas": mudancas.get("revogadas", []),
+        # RF13: quem entrou e quem saiu das pessoas de confiança nesta versão.
+        # RF13: who came in and who left among the trusted people in this version.
+        "entraram": mudancas.get("entraram", []),
+        "sairam": mudancas.get("sairam", []),
+    }
     return render(request, "cartorio/cadastro_versao.html", contexto)
 
 
@@ -370,6 +400,58 @@ def cadastro_editar(request):
         "opcoes_confianca": _opcoes(Usuario.Papel.PESSOA_CONFIANCA),
     }
     return render(request, "cartorio/cadastro_editar.html", contexto)
+
+
+@acao_exigida(trilha.ALTERAR_CADASTRO)
+def cadastro_confianca(request):
+    """RF13: troca de pessoas de confiança sem refazer o cadastro. Salvar cria uma versão nova.
+
+    A tela só pede as três pessoas e o motivo. Beneficiários, percentuais e
+    instruções são copiados da versão vigente.
+
+    RF13: replacement of trusted people without redoing the registration. Saving creates a new version.
+
+    The screen only asks for the three people and the reason. Beneficiaries,
+    percentages and instructions are copied from the current version.
+    """
+    vigente = versao_vigente(request.user)
+    if vigente is None:
+        # Sem cadastro ainda, o caminho é o formulário completo.
+        # With no registration yet, the way is the full form.
+        return redirect("cadastro_editar")
+
+    atuais = [str(indicada.usuario_id) for indicada in vigente.pessoas_confianca.all()]
+    erros = []
+    if request.method == "POST":
+        ids_confianca = [request.POST.get(f"confianca_{i}", "") for i in range(TOTAL_PESSOAS_CONFIANCA)]
+        motivo = request.POST.get("motivo", "").strip()
+        encontradas = {
+            str(usuario.pk): usuario
+            for usuario in Usuario.objects.filter(pk__in=[i for i in ids_confianca if i.isdigit()])
+        }
+        pessoas = [encontradas[i] for i in ids_confianca if i in encontradas]
+        try:
+            trocar_pessoas_de_confianca(request.user, request.user, pessoas, motivo)
+            return redirect("cadastro")
+        except CadastroInvalido as invalido:
+            erros = invalido.erros
+    else:
+        ids_confianca = (atuais + [""] * TOTAL_PESSOAS_CONFIANCA)[:TOTAL_PESSOAS_CONFIANCA]
+        motivo = ""
+
+    contexto = {
+        "vigente": vigente,
+        "erros": erros,
+        "confianca": [
+            {"indice": i, "numero": i + 1, "valor": ids_confianca[i]}
+            for i in range(TOTAL_PESSOAS_CONFIANCA)
+        ],
+        "motivo": motivo,
+        "tamanho_do_motivo": TAMANHO_DO_MOTIVO_DO_CADASTRO,
+        "opcoes_confianca": _opcoes(Usuario.Papel.PESSOA_CONFIANCA),
+        "em_meu_nome": _caso_em_nome_de(request.user),
+    }
+    return render(request, "cartorio/cadastro_confianca.html", contexto)
 
 
 def _opcoes(papel):
@@ -619,6 +701,10 @@ def caso(request, codigo):
 
     hoje = relogio.hoje(registro)
     eh_analista = request.user.papel == Usuario.Papel.ANALISTA
+    # RF13: pedidos que não têm mais como reunir as confirmações exigidas.
+    # RF13: requests that can no longer gather the required confirmations.
+    parados = pedidos_sem_confirmacao_possivel(registro)
+    ids_parados = {pedido.pk for pedido in parados}
     cartoes = []
     # Pedidos de outros beneficiários do caso: a pessoa não vê o cartão, só o que pode contestar ou já contestou.
     # Requests of the case's other beneficiaries: the person does not see the card, only what they may contest or already contested.
@@ -662,6 +748,7 @@ def caso(request, codigo):
             # The beneficiary sees only the confirmation count, never who answered.
             "aguarda_confirmacoes": pedido.estado == estados.AGUARDANDO_CONFIRMACOES,
             "confirmacoes_exigidas": minimo[0] if minimo else None,
+            "sem_confirmacao": pedido.pk in ids_parados,
             "documentos": pedido.documentos.all(),
             # O percentual só aparece para o beneficiário depois da prova de identidade.
             # The percentage is only shown to the beneficiary after the identity check.
@@ -703,9 +790,12 @@ def caso(request, codigo):
         # O texto do topo muda quando o caso já reuniu as confirmações que a regra exige.
         # The text at the top changes once the case has gathered the confirmations the rule requires.
         "evento_confirmado": maior_exigencia > 0 and positivas >= maior_exigencia,
-        # Se as pessoas que ainda podem confirmar não bastam, a equipe precisa agir.
-        # If the people who can still confirm are not enough, the staff must act.
-        "confirmacao_em_risco": len(confirmacoes) - negativas < maior_exigencia,
+        # RF13: se as pessoas que ainda podem confirmar não bastam, a equipe vê quais pedidos pararam
+        # e quais ainda seguem, e a analista decide o cancelamento.
+        # RF13: if the people who can still confirm are not enough, the staff see which requests
+        # stopped and which still go on, and the analyst decides on the cancellation.
+        "sem_confirmacao": parados if da_equipe else [],
+        "ainda_seguem": _ainda_seguem(registro, ids_parados) if da_equipe and parados else [],
         "outros": outros,
         # Relógio de teste do caso: quem pode adiantar vê o formulário; os demais, só o aviso de que foi adiantado.
         # The case's test clock: whoever may move it sees the form; everyone else, only the notice that it was moved.
@@ -1218,9 +1308,14 @@ def caso_cancelar(request, codigo):
                     return redirect("caso", codigo=registro.codigo)
                 erro = str(recusa)
 
+    parados = pedidos_sem_confirmacao_possivel(registro)
     contexto = {
         "caso": registro,
         **situacao_dos_pedidos(registro),
+        # RF13: quando o cancelamento vem da falta de confirmação, a tela diz quais pedidos pararam e quais seguem.
+        # RF13: when the cancellation comes from the lack of confirmation, the screen says which requests stopped and which go on.
+        "sem_confirmacao": parados,
+        "ainda_seguem": _ainda_seguem(registro, {pedido.pk for pedido in parados}) if parados else [],
         "erro": erro,
         "motivo": motivo,
         "tamanho_maximo": TAMANHO_DO_MOTIVO_DO_CANCELAMENTO,

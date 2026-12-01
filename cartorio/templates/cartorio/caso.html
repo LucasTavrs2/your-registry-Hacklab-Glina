@@ -117,6 +117,14 @@
               <div class="cartao-parte">
                 {% if cartao.responde %}
                   <p>{{ cartao.proximo_passo }}</p>
+                  {# RF13: a pessoa fica sabendo que o pedido parou, sem saber quem respondeu o quê. #}
+                  {# RF13: the person learns the request has stopped, without learning who answered what. #}
+                  {% if cartao.sem_confirmacao and not da_equipe %}
+                    <p>
+                      <strong>As respostas das pessoas de confiança não bastam para este pedido seguir.</strong>
+                      A equipe da estrutura vai analisar o caso antes de qualquer outro passo.
+                    </p>
+                  {% endif %}
                   {% if cartao.aguarda_confirmacoes and cartao.confirmacoes_exigidas %}
                     <p>
                       Confirmações recebidas: <strong>{{ confirmacoes_positivas }} de {{ cartao.confirmacoes_exigidas }}</strong>.
@@ -505,10 +513,29 @@
       {{ confirmacoes_positivas }} confirmaram e {{ confirmacoes_negativas }} não confirmaram.
       Cada pessoa responde uma única vez.
     </p>
-    {% if confirmacao_em_risco %}
+    {# RF13: o que a equipe faz quando as pessoas do caso não bastam para confirmar. #}
+    {# RF13: what the staff do when the case's people are not enough to confirm. #}
+    {% if sem_confirmacao %}
       <div class="erros" role="alert">
         <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
-        <div>As pessoas que ainda podem confirmar não são suficientes. O caso precisa da revisão do analista.</div>
+        <div>
+          <strong>As pessoas que ainda podem confirmar não são suficientes.</strong>
+          {% if sem_confirmacao|length == 1 %}O pedido de{% else %}Os pedidos de{% endif %}
+          {% for pedido in sem_confirmacao %}{{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}
+          não {% if sem_confirmacao|length == 1 %}tem{% else %}têm{% endif %} mais como reunir as confirmações que a regra exige.
+          As pessoas de confiança são as que o titular escolheu, e a equipe não indica outras no lugar.
+          {% if pode_cancelar %}
+            O caminho é cancelar o caso, com o motivo.
+            {% if ainda_seguem %}
+              O cancelamento encerra também
+              {% for pedido in ainda_seguem %}o pedido de {{ pedido.beneficiario.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %},
+              que ainda pode seguir: para preservar, cancele depois que ele for executado.
+            {% endif %}
+            <a href="{% url 'caso_cancelar' caso.codigo %}">Cancelar o caso por falta de confirmação</a>
+          {% else %}
+            O caminho é o cancelamento do caso, que cabe à analista.
+          {% endif %}
+        </div>
       </div>
     {% endif %}
     <div class="rolagem">

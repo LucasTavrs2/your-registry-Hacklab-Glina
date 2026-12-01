@@ -16,6 +16,9 @@ urlpatterns = [
     path("cadastro/", views.cadastro, name="cadastro"),
     path("cadastro/alterar/", views.cadastro_editar, name="cadastro_editar"),
     path("cadastro/versao/<int:numero>/", views.cadastro_versao, name="cadastro_versao"),
+    # RF13: troca das pessoas de confiança, sem refazer o cadastro.
+    # RF13: replacement of the trusted people, without redoing the registration.
+    path("cadastro/confianca/", views.cadastro_confianca, name="cadastro_confianca"),
     # RF2: comunicação do evento, casos e caixa de saída simulada.
     # RF2: event report, cases and simulated outbox.
     path("comunicar/", views.comunicar_evento, name="comunicar_evento"),

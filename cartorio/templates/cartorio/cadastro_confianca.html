@@ -1,0 +1,82 @@
+{% extends "cartorio/base.html" %}
+
+{# RF13: troca das pessoas de confiança sem refazer o cadastro. Salvar cria uma versão nova. #}
+{# RF13: replacement of the trusted people without redoing the registration. Saving creates a new version. #}
+
+{% block titulo %}Trocar pessoas de confiança - Your Registry{% endblock %}
+
+{% block cabecalho %}
+  <nav aria-label="Você está em">
+    <ol class="migalhas">
+      <li><a href="{% url 'cadastro' %}">Meu cadastro</a></li>
+      <li aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Pessoas de confiança</li>
+    </ol>
+  </nav>
+  <h1>Trocar pessoas de confiança</h1>
+  <p class="lead">
+    Ao salvar, o sistema cria a versão {{ vigente.numero|add:1 }} só com esta troca.
+    Os beneficiários, os percentuais e as instruções continuam como estão na versão {{ vigente.numero }}.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  {% if em_meu_nome %}
+    {% include "cartorio/_caso_em_seu_nome.html" with sobre_o_cadastro=True %}
+  {% endif %}
+
+  <div class="formulario">
+    {% if erros %}
+      <div class="erros" role="alert" data-foco>
+        <svg class="icone" aria-hidden="true"><use href="#i-erro"/></svg>
+        <div>
+          <strong>Não foi possível salvar.</strong>
+          <ul>
+            {% for erro in erros %}<li>{{ erro }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
+
+    <h2>Quem confirma o falecimento</h2>
+    <ul class="lista">
+      <li>São três pessoas diferentes, e duas precisam confirmar antes de qualquer análise.</li>
+      <li>Um beneficiário não pode ser pessoa de confiança, e você também não.</li>
+      <li>Um caso já aberto não muda: ele segue com as pessoas da versão que valia quando o evento foi comunicado.</li>
+    </ul>
+
+    <div class="cartao">
+      <form method="post" autocomplete="off" data-avisar-ao-sair>
+        {% csrf_token %}
+        <div class="empilhados">
+          <div class="campos">
+            {% for item in confianca %}
+              <div>
+                <label for="confianca_{{ item.indice }}">Pessoa de confiança {{ item.numero }}</label>
+                <select id="confianca_{{ item.indice }}" name="confianca_{{ item.indice }}" required>
+                  <option value="">Escolha</option>
+                  {% for opcao in opcoes_confianca %}
+                    <option value="{{ opcao.id }}"{% if item.valor == opcao.id %} selected{% endif %}>{{ opcao.nome }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endfor %}
+          </div>
+
+          <div>
+            <label for="motivo">Motivo da troca</label>
+            <input type="text" id="motivo" name="motivo" value="{{ motivo }}" maxlength="{{ tamanho_do_motivo }}"
+                   required aria-describedby="ajuda-motivo">
+            <p class="ajuda" id="ajuda-motivo">
+              Fica no histórico do cadastro, junto de quem entrou e de quem saiu.
+            </p>
+          </div>
+        </div>
+
+        <div class="acoes">
+          <button type="submit">Salvar a troca como nova versão</button>
+          <a class="botao discreto" href="{% url 'cadastro' %}">Voltar sem trocar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

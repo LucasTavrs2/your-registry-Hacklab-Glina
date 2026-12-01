@@ -196,6 +196,60 @@ aquela pessoa. Nada é apagado: a versão anterior continua no histórico.
 A comparação entre as versões está em `cartorio/revogacao.py`, sem banco, e é
 conferida em `tests/test_revogacao.py`.
 
+## Troca de pessoas de confiança
+
+O titular troca uma ou mais pessoas de confiança sem refazer o cadastro. A
+tela pede só as três pessoas e o motivo; os beneficiários, os percentuais e
+as instruções são copiados da versão vigente para a versão nova.
+
+- **Com motivo.** Toda troca de pessoa pede o motivo, também quando é feita
+  pelo formulário completo do cadastro. Mudar só a ordem das mesmas pessoas
+  não é troca.
+- **As regras continuam.** São três pessoas, diferentes, com o papel de
+  pessoa de confiança. Nenhuma pode ser beneficiária, nem o próprio titular.
+  Se uma regra falha, nada é gravado.
+- **Histórico.** Cada versão mostra quem entrou e quem saiu. As versões
+  anteriores não mudam, então dá para ver quem valia em cada momento.
+- **Caso já aberto.** O caso segue com as pessoas da versão que valia quando
+  o evento foi comunicado. Quem entrou depois não responde por ele, e quem
+  saiu continua respondendo. Um caso novo usa as pessoas da versão vigente.
+
+A comparação entre as versões está em `cartorio/confianca.py`, sem banco. Os
+testes estão em `tests/test_confianca.py` e `tests/test_troca_confianca.py`:
+troca válida, troca inválida e caso aberto que não muda com a troca.
+
+## Quando as pessoas de confiança não bastam
+
+Cada pessoa de confiança responde uma única vez. Se respostas "não confirmo"
+demais chegam, um pedido não tem mais como reunir as confirmações que a regra
+exige. Com três pessoas e duas confirmações exigidas, isso acontece na
+segunda resposta negativa.
+
+O que a equipe faz:
+
+1. **O sistema aponta.** A página do caso diz quais pedidos pararam, e o
+   caso entra na lista "Casos sem confirmação possível" do painel da
+   analista. Assessor e auditor veem o alerta, sem o botão.
+2. **A equipe não indica outras pessoas.** As pessoas de confiança são a
+   proteção que o titular escolheu contra uma comunicação falsa. Trocar essas
+   pessoas por decisão da equipe desfaria a proteção. Uma troca feita pelo
+   titular no cadastro também não destrava um caso já aberto.
+3. **A analista cancela o caso, com motivo.** É a linha 14 da tabela. Os
+   pedidos em andamento são encerrados, e cada beneficiário recebe o aviso de
+   cancelamento, sem o motivo.
+4. **Se outro pedido do mesmo caso ainda pode seguir,** a tela avisa que o
+   cancelamento também encerra esse pedido. Para preservá-lo, a analista
+   espera a execução dele e cancela depois: pedido executado não muda.
+5. **Depois.** Uma nova comunicação abre outro caso, com as pessoas de
+   confiança da versão vigente naquele momento.
+
+Quem responde pelo pedido lê que as respostas não bastam e que a equipe vai
+analisar o caso. Ele não vê quem respondeu nem o que cada pessoa disse.
+
+Limite conhecido: o protótipo não tem prazo para a pessoa de confiança
+responder. Uma pessoa que nunca responde deixa o pedido esperando, sem
+alerta. As regras fictícias não definem esse prazo.
+
 ## Prova de vida e cancelamento
 
 Um caso aberto em nome de quem está vivo precisa parar. O cancelamento é a

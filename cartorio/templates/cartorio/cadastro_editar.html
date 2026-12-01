@@ -120,7 +120,7 @@
     <h2>Pessoas de confiança</h2>
     <p class="ajuda">
       São três pessoas diferentes. Duas delas precisam confirmar o evento antes de qualquer análise.
-      Um beneficiário não pode ser pessoa de confiança.
+      Um beneficiário não pode ser pessoa de confiança. Trocar uma pessoa pede o motivo.
     </p>
     <div class="empilhados formulario">
       <div class="campos">
@@ -147,7 +147,7 @@
         <input type="text" id="motivo" name="motivo" value="{{ motivo }}" maxlength="{{ tamanho_do_motivo }}"
                {% if revogando %}required {% endif %}aria-describedby="ajuda-motivo">
         <p class="ajuda" id="ajuda-motivo">
-          Obrigatório quando você retira um beneficiário: é a revogação da indicação, e ela fica no histórico com o motivo.
+          Obrigatório quando você retira um beneficiário ou troca uma pessoa de confiança: a mudança fica no histórico com o motivo.
           Nos outros casos, é opcional.
         </p>
       </div>

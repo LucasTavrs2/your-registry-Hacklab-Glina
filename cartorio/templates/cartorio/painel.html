@@ -115,6 +115,27 @@
       </ul>
     {% endif %}
 
+    {% if sem_confirmacao %}
+      <h2>Casos sem confirmação possível</h2>
+      <ul class="opcoes">
+        {% for caso in sem_confirmacao %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ caso.titular.get_full_name }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ caso.codigo }}</span></span>
+                <p>
+                  As pessoas de confiança que ainda podem responder não bastam para confirmar o falecimento.
+                  Falta você decidir o cancelamento do caso, com motivo.
+                </p>
+              </div>
+              <a class="botao" href="{% url 'caso' caso.codigo %}">Abrir o caso</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
     {% if avisos %}
       <h2>Avisos que você recebeu</h2>
       <div class="pilha">

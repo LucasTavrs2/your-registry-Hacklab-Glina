@@ -68,6 +68,12 @@
                 {% if linha.revogadas %}
                   <span class="meta">Indicação revogada: {{ linha.revogadas|join:", " }}</span>
                 {% endif %}
+                {% if linha.sairam or linha.entraram %}
+                  <span class="meta">
+                    Pessoas de confiança:
+                    {% if linha.sairam %}saiu {{ linha.sairam|join:", " }}{% endif %}{% if linha.sairam and linha.entraram %}; {% endif %}{% if linha.entraram %}entrou {{ linha.entraram|join:", " }}{% endif %}
+                  </span>
+                {% endif %}
               </div>
             </td>
             <td><a href="{% url 'cadastro_versao' versao.numero %}">Ver versão {{ versao.numero }}</a></td>

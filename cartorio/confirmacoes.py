@@ -15,6 +15,7 @@ from django.db import transaction
 
 from cartorio import estados, papeis, trilha
 from cartorio.auditoria import registrar
+from cartorio.confianca import confirmacao_ainda_possivel
 from cartorio.exigencias import minimo_de_confirmacoes
 from cartorio.models import Caso, Confirmacao
 from cartorio.parecer import emitir_parecer
@@ -55,6 +56,59 @@ def situacao_das_confirmacoes(caso):
         {"pessoa": indicada.usuario, "resposta": respostas.get(indicada.usuario_id)}
         for indicada in caso.versao.pessoas_confianca.select_related("usuario")
     ]
+
+
+# Estados em que o pedido ainda depende das confirmações das pessoas de confiança.
+# States in which the request still depends on the trusted people's confirmations.
+ANTES_DA_CONFIRMACAO = (estados.EVENTO_COMUNICADO, estados.EM_VERIFICACAO, estados.AGUARDANDO_CONFIRMACOES)
+
+
+def pedidos_sem_confirmacao_possivel(caso):
+    """Pedidos do caso que não têm mais como reunir as confirmações que a regra exige (RF13).
+
+    Acontece quando pessoas de confiança demais responderam "não confirmo".
+    As pessoas são as da versão do cadastro usada no caso: trocar pessoas no
+    cadastro depois não muda esta conta. Caso cancelado devolve lista vazia.
+
+    O que a equipe faz está em docs/estados.md: a analista cancela o caso,
+    com motivo. A equipe não indica outras pessoas no lugar das que o titular escolheu.
+
+    Requests of the case that can no longer gather the confirmations the rule requires (RF13).
+
+    It happens when too many trusted people answered "não confirmo". The
+    people are those of the registration version used by the case: replacing
+    people in the registration afterwards does not change this count. A
+    cancelled case returns an empty list.
+
+    What the staff do is in docs/estados.md: the analyst cancels the case,
+    with a reason. The staff do not name other people in place of those the holder chose.
+    """
+    if caso.cancelado_em is not None:
+        return []
+    indicadas = caso.versao.pessoas_confianca.count()
+    negativas = caso.confirmacoes.filter(confirma=False).count()
+    parados = []
+    for pedido in caso.pedidos.select_related("beneficiario", "caso__titular").order_by("id"):
+        if pedido.estado not in ANTES_DA_CONFIRMACAO:
+            continue
+        minimo = minimo_de_confirmacoes(pedido)
+        if minimo is not None and not confirmacao_ainda_possivel(indicadas, negativas, minimo[0]):
+            parados.append(pedido)
+    return parados
+
+
+def casos_sem_confirmacao_possivel():
+    """Casos em aberto com pelo menos um pedido que não pode mais ser confirmado: a lista que a analista vê no painel.
+
+    Open cases with at least one request that can no longer be confirmed: the list the analyst sees on the dashboard.
+    """
+    candidatos = (
+        Caso.objects.filter(cancelado_em__isnull=True, confirmacoes__confirma=False)
+        .select_related("titular", "versao")
+        .distinct()
+        .order_by("id")
+    )
+    return [caso for caso in candidatos if pedidos_sem_confirmacao_possivel(caso)]
 
 
 def avancar_se_confirmado(pedido):

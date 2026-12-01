@@ -1,17 +1,19 @@
-"""Regras do cadastro de beneficiários (RF1) e revogação de indicações (RF12).
+"""Regras do cadastro de beneficiários (RF1), revogação de indicações (RF12) e troca de pessoas de confiança (RF13).
 
 Toda alteração passa por criar_versao(): valida as regras e grava uma versão
 nova, sem tocar nas anteriores. Retirar um beneficiário é revogar a indicação
-dele, e a versão nova só é gravada com o motivo.
+dele, e trocar uma pessoa de confiança muda quem confirma o falecimento: nos
+dois casos a versão nova só é gravada com o motivo.
 
 Alterar o cadastro não muda um caso já aberto: o caso guarda a versão que
 valia quando o evento foi comunicado (ver Caso.versao).
 
-Rules of the beneficiary registration (RF1) and revocation of nominations (RF12).
+Rules of the beneficiary registration (RF1), revocation of nominations (RF12) and replacement of trusted people (RF13).
 
 Every change goes through criar_versao(): it validates the rules and writes a
 new version, leaving the previous ones untouched. Removing a beneficiary
-revokes their nomination, and the new version is only written with the reason.
+revokes their nomination, and replacing a trusted person changes who confirms
+the death: in both cases the new version is only written with the reason.
 
 Changing the registration does not change a case already open: the case keeps
 the version in force when the event was reported (see Caso.versao).
@@ -21,7 +23,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from cartorio import papeis, revogacao, trilha
+from cartorio import confianca, papeis, revogacao, trilha
 from cartorio.auditoria import registrar
 from cartorio.models import Beneficiario, PessoaConfianca, Usuario, VersaoCadastro
 
@@ -122,27 +124,51 @@ def indicacoes_revogadas(vigente, beneficiarios):
     return revogacao.revogados(anteriores, novos)
 
 
-def historico_com_revogacoes(titular):
-    """Versões do cadastro do titular, da mais nova para a mais antiga, com quem foi revogado em cada uma.
+def _pessoas_da_versao(versao):
+    return [(indicada.usuario_id, indicada.usuario.get_full_name()) for indicada in versao.pessoas_confianca.all()]
 
-    Devolve dicionários com "versao" e "revogadas" (os nomes que estavam na
-    versão anterior e saíram nesta).
 
-    The holder's registration versions, newest first, with who was revoked in each one.
+def trocas_de_confianca(vigente, pessoas_confianca):
+    """Quem entra e quem sai das pessoas de confiança em relação à versão vigente (ver cartorio/confianca.py).
 
-    Returns dicts with "versao" and "revogadas" (the names that were in the
-    previous version and left in this one).
+    Who comes in and who leaves among the trusted people, compared with the current version (see cartorio/confianca.py).
     """
-    versoes = VersaoCadastro.objects.filter(titular=titular).prefetch_related("beneficiarios").order_by("numero")
+    anteriores = _pessoas_da_versao(vigente) if vigente is not None else []
+    novas = [(pessoa.pk, pessoa.get_full_name()) for pessoa in pessoas_confianca]
+    return confianca.trocas(anteriores, novas)
+
+
+def historico_do_cadastro(titular):
+    """Versões do cadastro do titular, da mais nova para a mais antiga, com o que mudou em cada uma.
+
+    Devolve dicionários com "versao", "revogadas" (beneficiários que estavam
+    na versão anterior e saíram nesta) e, para as pessoas de confiança,
+    "entraram" e "sairam". A primeira versão não tem mudança a mostrar.
+
+    The holder's registration versions, newest first, with what changed in each one.
+
+    Returns dicts with "versao", "revogadas" (beneficiaries that were in the
+    previous version and left in this one) and, for the trusted people,
+    "entraram" (came in) and "sairam" (left). The first version has no change to show.
+    """
+    versoes = (
+        VersaoCadastro.objects.filter(titular=titular)
+        .prefetch_related("beneficiarios", "pessoas_confianca__usuario")
+        .order_by("numero")
+    )
     linhas = []
-    anteriores = None
+    beneficiarios_antes = pessoas_antes = None
     for versao in versoes:
-        atuais = [(b.nome, b.data_nascimento) for b in versao.beneficiarios.all()]
+        beneficiarios = [(b.nome, b.data_nascimento) for b in versao.beneficiarios.all()]
+        pessoas = _pessoas_da_versao(versao)
+        primeira = beneficiarios_antes is None
+        mudanca = {"entraram": [], "sairam": []} if primeira else confianca.trocas(pessoas_antes, pessoas)
         linhas.append({
             "versao": versao,
-            "revogadas": revogacao.revogados(anteriores, atuais) if anteriores is not None else [],
+            "revogadas": [] if primeira else revogacao.revogados(beneficiarios_antes, beneficiarios),
+            **mudanca,
         })
-        anteriores = atuais
+        beneficiarios_antes, pessoas_antes = beneficiarios, pessoas
     linhas.reverse()
     return linhas
 
@@ -152,15 +178,16 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     """Grava uma versão nova do cadastro e devolve essa versão.
 
     Só o próprio titular altera o cadastro. Se a versão nova retira um
-    beneficiário da vigente, o motivo é obrigatório: é a revogação da
-    indicação. Se alguma regra falhar, levanta CadastroInvalido e nada é gravado.
+    beneficiário da vigente (revogação) ou troca uma pessoa de confiança, o
+    motivo é obrigatório. Se alguma regra falhar, levanta CadastroInvalido e
+    nada é gravado.
 
     Writes a new version of the registration and returns it.
 
     Only the holder changes the registration. If the new version removes a
-    beneficiary of the current one, the reason is mandatory: that is the
-    revocation of the nomination. If any rule fails, raises CadastroInvalido
-    and nothing is written.
+    beneficiary of the current one (revocation) or replaces a trusted person,
+    the reason is mandatory. If any rule fails, raises CadastroInvalido and
+    nothing is written.
     """
     if criada_por.pk != titular.pk or not papeis.pode(criada_por.papel, trilha.ALTERAR_CADASTRO):
         raise PermissionDenied("Só o titular pode alterar o próprio cadastro.")
@@ -177,6 +204,8 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     revogadas = indicacoes_revogadas(vigente, beneficiarios)
     if revogadas and not motivo:
         erros.append(f"Informe o motivo da revogação da indicação de {revogacao.em_texto(revogadas)}.")
+    if vigente is not None and confianca.houve_troca(trocas_de_confianca(vigente, pessoas_confianca)) and not motivo:
+        erros.append("Informe o motivo da troca das pessoas de confiança.")
     if len(motivo) > TAMANHO_MAXIMO_DO_MOTIVO:
         erros.append(f"O motivo pode ter até {TAMANHO_MAXIMO_DO_MOTIVO} caracteres.")
     if erros:
@@ -205,3 +234,45 @@ def criar_versao(titular, criada_por, beneficiarios, pessoas_confianca, instruco
     # The trail keeps only the version number. Names and percentages stay in the version itself.
     registrar(trilha.ALTERAR_CADASTRO, ator=criada_por, dados={"versao_cadastro": versao.numero})
     return versao
+
+
+@transaction.atomic
+def trocar_pessoas_de_confianca(titular, criada_por, pessoas_confianca, motivo):
+    """Troca uma ou mais pessoas de confiança sem refazer o cadastro (RF13). Devolve a versão nova.
+
+    Os beneficiários, os percentuais e as instruções são copiados da versão
+    vigente. As regras continuam as de criar_versao(): três pessoas,
+    diferentes, nenhuma beneficiária nem o próprio titular, e o motivo é
+    obrigatório. Sem ninguém entrando ou saindo, nada é gravado.
+
+    Um caso já aberto não muda: ele segue com as pessoas da versão que valia
+    quando o evento foi comunicado.
+
+    Replaces one or more trusted people without redoing the registration (RF13). Returns the new version.
+
+    Beneficiaries, percentages and instructions are copied from the current
+    version. The rules remain those of criar_versao(): three people, all
+    distinct, none a beneficiary or the holder, and the reason is mandatory.
+    With nobody coming in or leaving, nothing is written.
+
+    A case already open does not change: it carries on with the people of the
+    version in force when the event was reported.
+    """
+    if criada_por.pk != titular.pk or not papeis.pode(criada_por.papel, trilha.ALTERAR_CADASTRO):
+        raise PermissionDenied("Só o titular pode alterar o próprio cadastro.")
+
+    Usuario.objects.select_for_update().get(pk=titular.pk)
+    vigente = versao_vigente(titular)
+    if vigente is None:
+        raise CadastroInvalido(["Indique os beneficiários antes de trocar as pessoas de confiança."])
+    if not confianca.houve_troca(trocas_de_confianca(vigente, pessoas_confianca)):
+        raise CadastroInvalido(["Nenhuma pessoa de confiança foi trocada."])
+
+    beneficiarios = [
+        {"nome": b.nome, "pais": b.pais, "data_nascimento": b.data_nascimento, "percentual": b.percentual,
+         "usuario": b.usuario, "representante": b.representante}
+        for b in vigente.beneficiarios.select_related("usuario", "representante")
+    ]
+    return criar_versao(
+        titular=titular, criada_por=criada_por, beneficiarios=beneficiarios,
+        pessoas_confianca=pessoas_confianca, instrucoes=vigente.instrucoes, motivo=motivo)

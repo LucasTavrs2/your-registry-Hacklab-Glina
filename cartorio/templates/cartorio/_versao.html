@@ -41,7 +41,14 @@
 <dl class="dados texto">
   <div>
     <dt>Pessoas de confiança</dt>
-    <dd>{% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    <dd>
+      {% for pessoa in versao.pessoas_confianca.all %}{{ pessoa.usuario.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      {# RF13: só a versão vigente pode ter as pessoas trocadas. #}
+      {# RF13: only the current version can have its people replaced. #}
+      {% if pode_revogar %}
+        <a class="botao secundario pequeno justo" href="{% url 'cadastro_confianca' %}">Trocar pessoas de confiança</a>
+      {% endif %}
+    </dd>
   </div>
   {% if versao.instrucoes %}
     <div>

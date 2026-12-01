@@ -22,7 +22,7 @@ from django.urls import reverse
 from cartorio import estados as e
 from cartorio import trilha
 from cartorio.auditoria import verificar
-from cartorio.cadastro import CadastroInvalido, criar_versao, historico_com_revogacoes, versao_vigente
+from cartorio.cadastro import CadastroInvalido, criar_versao, historico_do_cadastro, versao_vigente
 from cartorio.cancelamento import (
     cancelar_com_prova_de_vida,
     caso_aberto_do_titular,
@@ -452,12 +452,12 @@ def test_motivo_do_cadastro_tem_tamanho_maximo(perfis):
 
 def test_historico_diz_quem_teve_a_indicacao_revogada_em_cada_versao(perfis):
     _so_a_marina(perfis, motivo="Revogação da indicação do Caio")
-    historico = historico_com_revogacoes(perfis["helena"])
+    historico = historico_do_cadastro(perfis["helena"])
     assert [(linha["versao"].numero, linha["revogadas"]) for linha in historico] == [
         (3, ["Caio Duarte"]), (2, ["Paulo Antunes"]), (1, [])]
     # Cada titular tem o próprio histórico.
     # Each holder has their own history.
-    assert [linha["revogadas"] for linha in historico_com_revogacoes(perfis["alvaro"])] == [[]]
+    assert [linha["revogadas"] for linha in historico_do_cadastro(perfis["alvaro"])] == [[]]
 
 
 # --- Cadastro e caso em andamento / Registration and ongoing case ---------------
