@@ -114,17 +114,42 @@ REGISTROS_NA_TELA = 200
 
 
 
+# As duas áreas do sistema. Clientes e família usam o portal; a equipe da estrutura usa o painel.
+# The two areas of the system. Clients and family use the portal; the structure's staff use the panel.
+AREA_PORTAL = "portal"
+AREA_INSTITUICAO = "instituicao"
+AREAS = {AREA_PORTAL: "Portal de Sucessão", AREA_INSTITUICAO: "Painel da Instituição"}
+
+
+def entrada(request):
+    """Porta de entrada: a pessoa escolhe entre o Portal de Sucessão e o Painel da Instituição.
+
+    Cada área leva à lista dos papéis dela (ver inicio). Nada é gravado aqui.
+
+    Front door: the person picks between the Succession Portal and the Institution Panel.
+
+    Each area leads to the list of its roles (see inicio). Nothing is written here.
+    """
+    return render(request, "cartorio/entrada.html", {
+        "areas": AREAS,
+        "modo_demonstracao": relogio.modo_demonstracao(),
+    })
+
+
 def inicio(request):
-    """Tela de entrada: primeiro o papel, depois a pessoa.
+    """Escolha do perfil: primeiro o papel, depois a pessoa.
 
-    Sem o parâmetro "papel", mostra os sete papéis. Papel com um só perfil já
-    traz o botão de entrar. Com o parâmetro, mostra as pessoas daquele papel.
+    Sem parâmetro, mostra os sete papéis. Com "area", mostra só os papéis do
+    Portal de Sucessão ou do Painel da Instituição, com a barra da área. Papel
+    com um só perfil já traz o botão de entrar. Com "papel", mostra as pessoas
+    daquele papel.
 
-    Entry screen: first the role, then the person.
+    Profile choice: first the role, then the person.
 
-    Without the "papel" parameter, it shows the seven roles. A role with a
-    single profile already carries the sign-in button. With the parameter, it
-    shows the people in that role.
+    With no parameter, it shows the seven roles. With "area", it shows only the
+    roles of the Succession Portal or of the Institution Panel, with that
+    area's bar. A role with a single profile already carries the sign-in
+    button. With "papel", it shows the people in that role.
     """
     existentes = {usuario.username: usuario for usuario in Usuario.objects.filter(demo=True)}
     nomes = dict(Usuario.Papel.choices)
@@ -148,9 +173,20 @@ def inicio(request):
             })
 
     pedido = request.GET.get("papel", "")
+    escolhido = next((papel for papel in papeis if papel["codigo"] == pedido), None)
+    # A área vem do papel escolhido ou do parâmetro. Valor desconhecido mostra todos os papéis.
+    # The area comes from the chosen role or from the parameter. An unknown value shows every role.
+    if escolhido:
+        area = AREA_INSTITUICAO if escolhido["equipe"] else AREA_PORTAL
+    else:
+        area = request.GET.get("area", "")
+        if area not in AREAS:
+            area = ""
     contexto = {
         "papeis": papeis,
-        "escolhido": next((papel for papel in papeis if papel["codigo"] == pedido), None),
+        "escolhido": escolhido,
+        "area": area,
+        "nome_da_area": AREAS.get(area, ""),
         "desatualizada": request.GET.get("desatualizada") == "1",
         # O reinício da demonstração só aparece em modo de demonstração.
         # The demo reset only shows up in demo mode.

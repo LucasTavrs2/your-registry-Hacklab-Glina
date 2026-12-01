@@ -26,7 +26,7 @@ what still depends on people and on legal procedure.
 
 - [Journey](docs/design/jornada.md): the editable map, the three detours
   from the main path and the differences between the three countries.
-- [Screens](docs/design/telas.md): the 58 prototype screens, by flow, on
+- [Screens](docs/design/telas.md): the 61 prototype screens, by flow, on
   desktop and mobile.
 - [Architecture](docs/design/arquitetura.md): the parts of the system, the
   path of one action, the request states, the data and the deployment.
@@ -39,8 +39,10 @@ interface.
 - Public link: <https://your-registry-hacklab-glina.onrender.com>
 - Demo video (up to 3 minutes): coming soon.
 
-No account or installation is needed: the entry screen has ready-made
-fictitious profiles, with no password, and a script to see the full flow.
+No account or installation is needed: the entry screen leads to the
+Succession Portal (clients and family) and to the Institution Panel (staff),
+with ready-made fictitious profiles, with no password, and a script to see
+the full flow.
 
 The first access may take about a minute, because the free hosting stops the
 service after some time without use. The data is shared by everyone who opens
@@ -164,8 +166,8 @@ disputes and does not certify that a document is authentic.
 - [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
 - [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 - [W3C Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-model-2.0/)
-- Interface typeface: IBM Plex Sans, loaded from Google Fonts, under the
-  SIL Open Font License 1.1.
+- Interface typefaces: Inter and Source Serif 4, loaded from Google Fonts,
+  under the SIL Open Font License 1.1.
 
 The exact dependency versions are in `requirements.txt`:
 

@@ -1,0 +1,57 @@
+{% extends "cartorio/base.html" %}
+
+{# Porta de entrada: a escolha entre o Portal de Sucessão e o Painel da Instituição. #}
+{# Front door: the choice between the Succession Portal and the Institution Panel. #}
+
+{% block cabecalho %}
+  <h1>Por onde você quer entrar?</h1>
+  <p class="lead">
+    O Your Registry tem duas áreas, cada uma com as telas de quem a usa.
+    Escolha uma para ver os perfis fictícios dela. Nenhum tem senha, e você pode trocar quando quiser.
+  </p>
+{% endblock %}
+
+{% block conteudo %}
+  {% if user.is_authenticated %}
+    <div class="aviso" role="status">
+      <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+      <div>
+        Você ainda está como <strong>{{ user.get_full_name }} ({{ user.get_papel_display }})</strong>.
+        Ao entrar com outro perfil, este é encerrado.
+        <a href="{% url 'painel' %}">Voltar para o meu painel</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="colunas">
+    <div class="principal">
+      <ul class="areas">
+        <li>
+          <section class="cartao area area-portal">
+            <h2>{{ areas.portal }}</h2>
+            <p>
+              Para clientes e família: o titular que indica os beneficiários, quem recebe o aviso
+              e as pessoas de confiança que confirmam o falecimento.
+            </p>
+            <p class="meta">Titular, beneficiário, representante legal e pessoa de confiança.</p>
+            <a class="botao justo" href="{% url 'inicio' %}?area=portal">Entrar no {{ areas.portal }}</a>
+          </section>
+        </li>
+        <li>
+          <section class="cartao area area-instituicao">
+            <h2>{{ areas.instituicao }}</h2>
+            <p>
+              Para a equipe da estrutura de investimento: quem comunica o falecimento,
+              quem revisa e decide os pedidos e quem confere a trilha de auditoria.
+            </p>
+            <p class="meta">Assessor, analista e auditor.</p>
+            <a class="botao justo" href="{% url 'inicio' %}?area=instituicao">Entrar no {{ areas.instituicao }}</a>
+          </section>
+        </li>
+      </ul>
+      <p class="voltar"><a href="{% url 'inicio' %}">Ver todos os perfis de uma vez</a></p>
+    </div>
+
+    {% include "cartorio/_lateral_da_entrada.html" %}
+  </div>
+{% endblock %}

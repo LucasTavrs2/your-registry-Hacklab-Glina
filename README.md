@@ -26,7 +26,7 @@ continua dependendo de pessoas e de processo jurídico.
 
 - [Jornada](docs/design/jornada.md): o mapa editável, os três desvios do
   caminho e a diferença entre os três países.
-- [Telas](docs/design/telas.md): as 58 telas do protótipo, por fluxo, no
+- [Telas](docs/design/telas.md): as 61 telas do protótipo, por fluxo, no
   computador e no celular.
 - [Arquitetura](docs/design/arquitetura.md): as partes do sistema, o caminho
   de uma ação, os estados do pedido, os dados e a publicação.
@@ -36,8 +36,9 @@ continua dependendo de pessoas e de processo jurídico.
 - Link público: <https://your-registry-hacklab-glina.onrender.com>
 - Vídeo de demonstração (até 3 minutos): em breve.
 
-Não é preciso criar conta nem instalar nada: a tela de entrada tem perfis
-fictícios prontos, sem senha, e um roteiro para ver o fluxo completo.
+Não é preciso criar conta nem instalar nada: a tela de entrada leva ao Portal
+de Sucessão (clientes e família) e ao Painel da Instituição (equipe), com
+perfis fictícios prontos, sem senha, e um roteiro para ver o fluxo completo.
 
 O primeiro acesso pode levar cerca de um minuto, porque a hospedagem gratuita
 desliga o serviço depois de um tempo sem uso. Os dados são compartilhados por
@@ -157,8 +158,8 @@ autenticidade de documentos.
 - [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
 - [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 - [W3C Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-model-2.0/)
-- Fonte das telas: IBM Plex Sans, carregada do Google Fonts, sob a licença
-  SIL Open Font License 1.1.
+- Fontes das telas: Inter e Source Serif 4, carregadas do Google Fonts, sob a
+  licença SIL Open Font License 1.1.
 
 As versões exatas das dependências estão em `requirements.txt`:
 

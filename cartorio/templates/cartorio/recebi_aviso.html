@@ -55,7 +55,7 @@
           <div class="acoes">
             <button type="submit">Abrir o aviso</button>
             {% if not user.is_authenticated %}
-              <a class="botao discreto" href="{% url 'inicio' %}">Escolher um perfil</a>
+              <a class="botao discreto" href="{% url 'inicio' %}?area=portal">Escolher um perfil</a>
             {% endif %}
           </div>
         </form>

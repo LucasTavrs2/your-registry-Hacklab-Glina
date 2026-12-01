@@ -4,20 +4,22 @@ O protótipo navegável é o próprio sistema, publicado em <https://your-regist
 Não precisa de conta nem de senha: escolha um perfil na entrada e siga o
 roteiro que aparece ao lado. As pessoas, os países e as regras são fictícios.
 
-Esta página reúne as 58 telas, na ordem em que aparecem em cada fluxo, no
+Esta página reúne as 61 telas, na ordem em que aparecem em cada fluxo, no
 computador (1440 px de largura) e no celular (390 px). Clique em uma imagem
 para vê-la inteira. A jornada completa está em [jornada.md](jornada.md) e a
 organização do código em [arquitetura.md](arquitetura.md).
 
+A equipe da estrutura usa o Painel da Instituição, com a barra lateral
+escura. Clientes e família usam o Portal de Sucessão, com a barra verde no
+alto. As cores, as letras e os componentes são os mesmos nos dois.
+
 As imagens foram geradas dos mesmos arquivos de tela do sistema
-(`cartorio/templates/`), com os dados fictícios da demonstração. A letra das
-imagens pode ser um pouco diferente da do sistema no ar, que usa a IBM Plex
-Sans. Algumas telas aparecem com uma recusa de propósito, para mostrar a
-mensagem de erro.
+(`cartorio/templates/`), com os dados fictícios da demonstração. Algumas
+telas aparecem com uma recusa de propósito, para mostrar a mensagem de erro.
 
 ## Fluxos
 
-1. [Entrada, sem senha](#1-entrada-sem-senha) (2 telas)
+1. [Entrada, sem senha](#1-entrada-sem-senha) (5 telas)
 2. [O titular cuida do cadastro](#2-o-titular-cuida-do-cadastro) (7 telas)
 3. [O assessor comunica o falecimento](#3-o-assessor-comunica-o-falecimento) (4 telas)
 4. [O beneficiário recebe o aviso e prova quem é](#4-o-beneficiário-recebe-o-aviso-e-prova-quem-é) (4 telas)
@@ -33,25 +35,53 @@ mensagem de erro.
 
 ## 1. Entrada, sem senha
 
-Qualquer pessoa escolhe um papel e depois um perfil fictício. Não há cadastro nem senha.
+A porta de entrada separa as duas áreas. Em cada uma, a pessoa escolhe um papel e depois um perfil fictício. Não há cadastro nem senha.
 
-### Quem você quer ser?
+### Por onde você quer entrar?
 
 **Quem vê:** Qualquer pessoa. **Endereço:** `/`
 
-Os sete papéis, separados entre clientes e família e a equipe da estrutura. Ao lado, o roteiro para ver o fluxo completo e o que fazer quando a comunicação está errada.
+A escolha entre o Portal de Sucessão e o Painel da Instituição. Ao lado, o roteiro para ver o fluxo completo e o que fazer quando a comunicação está errada.
 
 <table>
 <tr><th>Computador</th><th>Celular</th></tr>
 <tr>
-<td valign="top"><a href="telas/inicio-computador.png"><img src="telas/inicio-computador.png" width="600" alt="Quem você quer ser?, no computador"></a></td>
-<td valign="top"><a href="telas/inicio-celular.png"><img src="telas/inicio-celular.png" width="170" alt="Quem você quer ser?, no celular"></a></td>
+<td valign="top"><a href="telas/entrada-computador.png"><img src="telas/entrada-computador.png" width="600" alt="Por onde você quer entrar?, no computador"></a></td>
+<td valign="top"><a href="telas/entrada-celular.png"><img src="telas/entrada-celular.png" width="170" alt="Por onde você quer entrar?, no celular"></a></td>
+</tr>
+</table>
+
+### Portal de Sucessão: os papéis
+
+**Quem vê:** Qualquer pessoa. **Endereço:** `/perfis/?area=portal`
+
+Os quatro papéis de clientes e família, já com a barra verde do portal.
+
+<table>
+<tr><th>Computador</th><th>Celular</th></tr>
+<tr>
+<td valign="top"><a href="telas/inicio-portal-computador.png"><img src="telas/inicio-portal-computador.png" width="600" alt="Portal de Sucessão: os papéis, no computador"></a></td>
+<td valign="top"><a href="telas/inicio-portal-celular.png"><img src="telas/inicio-portal-celular.png" width="170" alt="Portal de Sucessão: os papéis, no celular"></a></td>
+</tr>
+</table>
+
+### Painel da Instituição: os papéis
+
+**Quem vê:** Qualquer pessoa. **Endereço:** `/perfis/?area=instituicao`
+
+Os três papéis da equipe. Como cada um tem uma pessoa só, o botão de entrar já aparece.
+
+<table>
+<tr><th>Computador</th><th>Celular</th></tr>
+<tr>
+<td valign="top"><a href="telas/inicio-instituicao-computador.png"><img src="telas/inicio-instituicao-computador.png" width="600" alt="Painel da Instituição: os papéis, no computador"></a></td>
+<td valign="top"><a href="telas/inicio-instituicao-celular.png"><img src="telas/inicio-instituicao-celular.png" width="170" alt="Painel da Instituição: os papéis, no celular"></a></td>
 </tr>
 </table>
 
 ### As pessoas de um papel
 
-**Quem vê:** Qualquer pessoa. **Endereço:** `/`
+**Quem vê:** Qualquer pessoa. **Endereço:** `/perfis/?papel=…`
 
 Depois do papel, a lista das pessoas fictícias daquele papel. Os dois avisos no alto aparecem quando a página ficou desatualizada e quando ainda há outro perfil em uso.
 
@@ -60,6 +90,20 @@ Depois do papel, a lista das pessoas fictícias daquele papel. Os dois avisos no
 <tr>
 <td valign="top"><a href="telas/inicio-papel-computador.png"><img src="telas/inicio-papel-computador.png" width="600" alt="As pessoas de um papel, no computador"></a></td>
 <td valign="top"><a href="telas/inicio-papel-celular.png"><img src="telas/inicio-papel-celular.png" width="170" alt="As pessoas de um papel, no celular"></a></td>
+</tr>
+</table>
+
+### Todos os perfis de uma vez
+
+**Quem vê:** Qualquer pessoa. **Endereço:** `/perfis/`
+
+Os sete papéis na mesma tela. É para onde a troca de perfil leva, porque o roteiro passa pelas duas áreas.
+
+<table>
+<tr><th>Computador</th><th>Celular</th></tr>
+<tr>
+<td valign="top"><a href="telas/inicio-computador.png"><img src="telas/inicio-computador.png" width="600" alt="Todos os perfis de uma vez, no computador"></a></td>
+<td valign="top"><a href="telas/inicio-celular.png"><img src="telas/inicio-celular.png" width="170" alt="Todos os perfis de uma vez, no celular"></a></td>
 </tr>
 </table>
 
@@ -883,9 +927,9 @@ O que é apagado e o que volta, com a confirmação antes de reiniciar.
 
 ### Demonstração reiniciada
 
-**Quem vê:** Qualquer pessoa. **Endereço:** `/`
+**Quem vê:** Qualquer pessoa. **Endereço:** `/perfis/`
 
-A entrada confirma que os dados fictícios voltaram ao cadastro inicial.
+A escolha de perfis confirma que os dados fictícios voltaram ao cadastro inicial.
 
 <table>
 <tr><th>Computador</th><th>Celular</th></tr>
