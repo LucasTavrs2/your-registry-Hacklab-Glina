@@ -804,7 +804,11 @@ def test_link_de_revogar_ignora_beneficiario_de_outro_titular(client, perfis):
         pagina = _pagina(client.get(reverse("cadastro_editar"), {"revogar": valor}))
         assert "Você está revogando" not in pagina
         assert 'value="Caio Duarte"' in pagina
-        assert "Clara Mendes" not in pagina
+        # O nome da Clara aparece na lista de perfis de acesso, como o de todo beneficiário.
+        # O que não pode acontecer é ela entrar como linha do formulário da Helena.
+        # Clara's name shows in the list of access profiles, like every beneficiary's.
+        # What must not happen is her becoming a row in Helena's form.
+        assert 'value="Clara Mendes"' not in pagina
 
 
 def _formulario_so_com_a_marina(perfis, motivo):
