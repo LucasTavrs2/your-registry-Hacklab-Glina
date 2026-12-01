@@ -51,6 +51,10 @@ urlpatterns = [
     # RF11: escolha entre portabilidade e resgate, com a conta.
     # RF11: choice between portability and redemption, with the calculation.
     path("caso/<str:codigo>/pedido/<int:pedido_id>/saida/", views.saida_escolher, name="saida_escolher"),
+    # RF14: cadastro do representante do pedido, pelo assessor.
+    # RF14: registration of the request's representative, by the advisor.
+    path("caso/<str:codigo>/pedido/<int:pedido_id>/representante/", views.representante_cadastrar,
+         name="representante_cadastrar"),
     # RF12: prova de vida do titular e cancelamento do caso.
     # RF12: the holder's proof of life and the cancellation of the case.
     path("caso/<str:codigo>/prova-de-vida/", views.prova_de_vida, name="prova_de_vida"),

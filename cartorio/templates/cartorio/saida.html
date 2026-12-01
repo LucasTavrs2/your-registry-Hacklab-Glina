@@ -27,6 +27,19 @@
       </div>
     {% endif %}
 
+    {# RF14: quando a posição fica com um representante, a tela diz quem é e qual regra exige isso. #}
+    {# RF14: when the position stays with a representative, the screen says who it is and which rule requires it. #}
+    {% if recebe.por_representante %}
+      <div class="aviso" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+        <div>
+          <strong>Quem recebe: {{ recebe.texto }}.</strong>
+          A regra <span class="selo selo-contorno">{{ recebe.regra }}</span> manda a posição ficar com o representante,
+          em nome de {{ pedido.beneficiario.nome }}.
+        </div>
+      </div>
+    {% endif %}
+
     <h2>As duas saídas</h2>
     <div class="pilha">
       <section class="cartao em-partes" aria-labelledby="saida-portabilidade">
@@ -40,8 +53,9 @@
         </div>
         <div class="cartao-parte">
           <p>
-            As <strong>{{ contas.portabilidade.cotas }} cotas</strong> passam para o nome de
-            {{ pedido.beneficiario.nome }}, que assume a posição do titular.
+            As <strong>{{ contas.portabilidade.cotas }} cotas</strong>
+            {% if recebe.por_representante %}ficam com o representante, em nome de {{ pedido.beneficiario.nome }}.{% else %}passam para o nome de
+            {{ pedido.beneficiario.nome }}, que assume a posição do titular.{% endif %}
           </p>
           <p>Não há penalidade, e nenhum valor é pago agora.</p>
           {% if not contas.portabilidade.permitida %}

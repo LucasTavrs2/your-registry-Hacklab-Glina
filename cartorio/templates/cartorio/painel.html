@@ -115,6 +115,24 @@
       </ul>
     {% endif %}
 
+    {% if aguardando_representante %}
+      <h2>Pedidos aguardando representante</h2>
+      <ul class="opcoes">
+        {% for pedido in aguardando_representante %}
+          <li>
+            <div class="opcao sem-rotulo">
+              <div>
+                <h3 class="nome">{{ pedido.beneficiario.nome }}</h3>
+                <span class="meta">Caso <span class="num" translate="no">{{ pedido.caso.codigo }}</span></span>
+                <p>O parecer pede um representante para receber em nome do beneficiário. Falta você fazer o cadastro.</p>
+              </div>
+              <a class="botao" href="{% url 'representante_cadastrar' pedido.caso.codigo pedido.pk %}">Cadastrar o representante</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
     {% if sem_confirmacao %}
       <h2>Casos sem confirmação possível</h2>
       <ul class="opcoes">

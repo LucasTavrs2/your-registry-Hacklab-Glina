@@ -47,7 +47,7 @@ def test_tela_de_entrada_mostra_os_sete_papeis(client, perfis):
 
 def test_papel_com_uma_pessoa_so_ja_tem_o_botao_de_entrar(client, perfis):
     pagina = _pagina(client.get(reverse("inicio")))
-    for nome in ("Bruno", "Renato", "Júlia", "Marcos"):
+    for nome in ("Renato", "Júlia", "Marcos"):
         assert f"Entrar como {nome}" in pagina
 
 
@@ -55,7 +55,10 @@ def test_papel_com_varias_pessoas_leva_para_a_escolha_da_pessoa(client, perfis):
     pagina = _pagina(client.get(reverse("inicio")))
     assert "Entrar como Helena" not in pagina
     assert "Entrar como Marina" not in pagina
-    for codigo in ("titular", "beneficiario", "pessoa_confianca"):
+    # O papel de representante tem duas pessoas: o representante legal do Caio e a representante local da Clara.
+    # The representative role has two people: Caio's legal representative and Clara's local representative.
+    assert "Entrar como Bruno" not in pagina
+    for codigo in ("titular", "beneficiario", "representante", "pessoa_confianca"):
         assert f"?papel={codigo}" in pagina
 
 

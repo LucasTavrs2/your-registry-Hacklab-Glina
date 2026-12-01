@@ -32,6 +32,7 @@ divergir da tabela de estados.
 | Emitir parecer |  |  |  |  |  |  |  | sim |
 | Liquidar a saída (simulado) |  |  |  |  |  |  |  | sim |
 | Fazer a prova de vida (simulada) | sim |  |  |  |  |  |  |  |
+| Cadastrar o representante do pedido |  |  |  |  | sim |  |  |  |
 | Adiantar o relógio de teste (simulado) |  |  |  |  | sim | sim |  |  |
 | Ver todos os casos |  |  |  |  | sim | sim | sim |  |
 | Ver a caixa de saída simulada |  |  |  |  | sim | sim | sim |  |
@@ -54,6 +55,8 @@ caso, conferido em `cartorio/pedidos.py`:
   pedido de outro beneficiário do mesmo caso, só podem contestar, e só dentro
   do prazo. Um representante de dois beneficiários do mesmo caso não contesta
   o pedido pelo qual responde.
+- O representante cadastrado em um pedido pelo assessor responde por esse
+  pedido, como o representante legal indicado no cadastro.
 - Pessoa de confiança só responde nos casos de quem a indicou.
 - O titular só cancela o próprio caso, depois da prova de vida, e só altera
   o próprio cadastro. A analista cancela qualquer caso, com motivo.
@@ -72,6 +75,8 @@ Quem pede não confirma, e quem confirma não executa:
 - Quem respondeu sobre o falecimento não executa a saída de um pedido.
 - O analista revisa e decide contestações, mas não comunica, não confirma e
   não escolhe a saída.
+- Quem vai receber não se indica sozinho: o representante de um pedido é
+  cadastrado pelo assessor, e quem aprova depois continua sendo o motor.
 - O auditor só lê.
 - Aprovar, negar e pedir documentos são ações do sistema, pelo motor de
   regras. Nenhuma pessoa faz essas ações.

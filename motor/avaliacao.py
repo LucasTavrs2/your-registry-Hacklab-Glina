@@ -119,16 +119,28 @@ def avaliar(caso, regras):
                 "regra": ref,
                 "texto": "Beneficiário menor de idade precisa de um representante legal cadastrado.",
             })
+        elif tem_representante:
+            justificativa.append({
+                "regra": citar(origem, "menor"),
+                "texto": "A posição fica com o representante legal, que age em nome do beneficiário menor de idade.",
+            })
     else:
         recebimento, origem = efetiva["recebimento"]
         saidas = list(efetiva["saidas_adulto"])
+        ref = citar(origem, "recebimento")
         if recebimento == "indireto" and not tem_representante:
-            ref = citar(origem, "recebimento")
             pendencias.append({"tipo": "representante", "regra": ref})
             justificativa.append({
                 "regra": ref,
                 "texto": "O recebimento é indireto e exige um representante local cadastrado.",
             })
+        elif recebimento == "indireto":
+            justificativa.append({
+                "regra": ref,
+                "texto": "O recebimento é indireto: a posição fica com o representante local cadastrado.",
+            })
+        else:
+            justificativa.append({"regra": ref, "texto": "O recebimento é direto ao beneficiário."})
 
     prazo, origem_prazo = efetiva["prazo_contestacao_dias"]
     parecer["exigencias"] = {

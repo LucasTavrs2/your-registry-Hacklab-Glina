@@ -49,6 +49,7 @@ from cartorio.models import (
     Pedido,
     ProvaDeVida,
     RegistroTransicao,
+    RepresentanteDoPedido,
     Saida,
     Usuario,
 )
@@ -125,7 +126,27 @@ def vinculos(pedido, autor):
     Links between a person and a request (see _vinculos).
     """
     caso = pedido.caso
-    return _vinculos(caso.titular, caso.versao, autor, pedido.beneficiario_id)
+    achados = _vinculos(caso.titular, caso.versao, autor, pedido.beneficiario_id)
+    # RF14: o representante cadastrado no pedido age no lugar do beneficiário, como o do cadastro.
+    # Nos outros pedidos do mesmo caso, ele conta como "outro beneficiário".
+    # RF14: the representative registered on the request acts in place of the beneficiary, like the
+    # one in the registration. On the other requests of the same case, they count as "other beneficiary".
+    for pedido_id in _pedidos_que_representa(caso, autor):
+        achados.add(estados.BENEFICIARIO)
+        achados.add(estados.RESPONSAVEL if pedido_id == pedido.pk else estados.OUTRO_BENEFICIARIO)
+    return achados
+
+
+def _pedidos_que_representa(caso, autor):
+    """Pedidos do caso em que a pessoa foi cadastrada como representante (ver cartorio/representantes.py).
+
+    Requests of the case on which the person was registered as representative (see cartorio/representantes.py).
+    """
+    if autor is None or autor.papel != Usuario.Papel.REPRESENTANTE:
+        return []
+    return list(
+        RepresentanteDoPedido.objects.filter(pedido__caso_id=caso.pk, representante_id=autor.pk)
+        .values_list("pedido_id", flat=True))
 
 
 def vinculos_no_caso(caso, autor):
@@ -133,7 +154,10 @@ def vinculos_no_caso(caso, autor):
 
     Links between a person and a case, without looking at a specific request (see _vinculos).
     """
-    return _vinculos(caso.titular, caso.versao, autor)
+    achados = _vinculos(caso.titular, caso.versao, autor)
+    if _pedidos_que_representa(caso, autor):
+        achados.add(estados.BENEFICIARIO)
+    return achados
 
 
 def _conferir_autor(linha, vinculos_do_autor, autor):

@@ -64,6 +64,7 @@ from cartorio.models import (
     Pedido,
     ProvaDeVida,
     RegistroAuditoria,
+    RepresentanteDoPedido,
     Saida,
     Usuario,
     VersaoCadastro,
@@ -72,7 +73,9 @@ from cartorio.paises import PAISES
 from cartorio.parecer import (
     aguarda_revisao,
     apresentar,
+    pedidos_aguardando_representante,
     pedidos_aguardando_revisao,
+    quem_recebe,
     registrar_revisao,
     ultimo_parecer,
 )
@@ -87,6 +90,12 @@ from cartorio.pedidos import (
     vinculos,
 )
 from cartorio.permissoes import acao_exigida, registrar_negado
+from cartorio.representantes import (
+    cadastrar_representante,
+    o_que_falta,
+    pode_cadastrar,
+    representantes_disponiveis,
+)
 from cartorio.saidas import apresentar as apresentar_saidas
 from cartorio.saidas import apresentar_executada, escolher_saida
 from cartorio.verificacao import concluir_envio, documentos_exigidos, enviar_documento, identidade_provada
@@ -257,6 +266,10 @@ def painel(request):
             pedidos_aguardando_decisao() if request.user.papel == Usuario.Papel.ANALISTA else []),
         "da_equipe": request.user.papel in EQUIPE,
         "pode_comunicar": papeis.pode(request.user.papel, estados.COMUNICAR_EVENTO),
+        # RF14: pedidos parados em parecer à espera do representante. O assessor faz o cadastro.
+        # RF14: requests stopped at the opinion stage waiting for the representative. The advisor registers it.
+        "aguardando_representante": (
+            pedidos_aguardando_representante() if request.user.papel == Usuario.Papel.ASSESSOR else []),
         # RF13: casos em que as pessoas de confiança já não bastam para confirmar. A analista decide o cancelamento.
         # RF13: cases in which the trusted people are no longer enough to confirm. The analyst decides on the cancellation.
         "sem_confirmacao": (
@@ -770,6 +783,12 @@ def caso(request, codigo):
             # RF11: the person answering for the request chooses the exit; once executed, everyone sees the stored calculation.
             "pode_escolher": responde and pedido.estado == estados.AGUARDANDO_ESCOLHA,
             "saida": apresentar_executada(saida) if saida else None,
+            # RF14: o representante cadastrado no pedido, o cadastro pelo assessor e quem recebe a posição.
+            # RF14: the representative registered on the request, the registration by the advisor and who receives the position.
+            "representante_cadastrado": (
+                RepresentanteDoPedido.objects.filter(pedido=pedido).select_related("representante", "cadastrado_por").first()),
+            "pode_cadastrar_representante": pode_cadastrar(pedido, request.user),
+            "recebe": quem_recebe(pedido) if saida else None,
             "historico": pedido.transicoes.select_related("autor"),
         })
     if not cartoes:
@@ -1210,8 +1229,65 @@ def saida_escolher(request, codigo, pedido_id):
         "contas": contas,
         "escolhida": escolhida,
         "erro": erro,
+        # RF14: quem recebe a posição e a regra que diz isso.
+        # RF14: who receives the position and the rule that says so.
+        "recebe": quem_recebe(pedido),
     }
     return render(request, "cartorio/saida.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# RF14: cadastro do representante do pedido, pelo assessor.
+# RF14: registration of the request's representative, by the advisor.
+# ---------------------------------------------------------------------------
+
+@acao_exigida(trilha.CADASTRAR_REPRESENTANTE)
+def representante_cadastrar(request, codigo, pedido_id):
+    """Tela em que o assessor cadastra o representante local ou legal de um pedido parado em parecer.
+
+    Depois do cadastro, o motor de regras avalia o pedido de novo. Se o pedido
+    não tem mais essa pendência, a pessoa volta para o caso.
+
+    Screen where the advisor registers the local or legal representative of a
+    request stopped at the opinion stage.
+
+    After the registration, the rules engine evaluates the request again. If
+    the request no longer has this pending item, the person goes back to the case.
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("caso__titular", "beneficiario"),
+                               pk=pedido_id, caso__codigo=codigo.upper())
+    falta = o_que_falta(pedido)
+    if falta is None:
+        return redirect("caso", codigo=pedido.caso.codigo)
+
+    opcoes = list(representantes_disponiveis(pedido))
+    erro = ""
+    escolhido = ""
+    if request.method == "POST":
+        escolhido = request.POST.get("representante", "")
+        representante = next((opcao for opcao in opcoes if str(opcao.pk) == escolhido), None)
+        if representante is None:
+            erro = "Escolha quem vai ser o representante."
+        elif request.POST.get("ciente") != "sim":
+            erro = "Marque a declaração para continuar."
+        else:
+            try:
+                cadastrar_representante(pedido, request.user, representante)
+                return redirect("caso", codigo=pedido.caso.codigo)
+            except CondicaoNaoAtendida:
+                # Outro assessor cadastrou primeiro, ou o pedido saiu de parecer com a tela aberta.
+                # Another advisor registered first, or the request left the opinion stage while the screen was open.
+                return redirect("caso", codigo=pedido.caso.codigo)
+
+    contexto = {
+        "caso": pedido.caso,
+        "pedido": pedido,
+        "falta": falta,
+        "opcoes": opcoes,
+        "escolhido": escolhido,
+        "erro": erro,
+    }
+    return render(request, "cartorio/representante.html", contexto)
 
 
 # ---------------------------------------------------------------------------

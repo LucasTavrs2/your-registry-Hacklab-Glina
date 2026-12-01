@@ -200,3 +200,45 @@ def registrar_avisos_de_cancelamento(caso, pedidos):
             corpo=corpo,
         ))
     return mensagens
+
+
+ASSUNTO_REPRESENTANTE = "Você foi cadastrado como representante em um pedido"
+
+CORPO_REPRESENTANTE = """Olá, {primeiro_nome}.
+
+O assessor da estrutura cadastrou você como {tipo} de {beneficiario} no caso {codigo}, aberto com a comunicação do falecimento de {titular}.
+
+A partir de agora você responde por esse pedido junto com a estrutura. Para ver o andamento e os próximos passos, abra o link desta mensagem ou informe o código {codigo} na página "Recebi um aviso".
+
+Nunca pedimos senha, transferência ou pagamento por mensagem.
+
+Estrutura de investimento (fictícia)"""
+
+
+def registrar_aviso_ao_representante(pedido, representante, tipo):
+    """Grava o aviso para o representante que acaba de ser cadastrado em um pedido (RF14).
+
+    tipo é o texto "representante legal" ou "representante local". O aviso não
+    traz valores nem percentuais, como os outros.
+
+    Stores the notice for the representative just registered on a request (RF14).
+
+    tipo is the text "representante legal" or "representante local". The
+    notice carries no amounts or percentages, like the others.
+    """
+    corpo = CORPO_REPRESENTANTE.format(
+        primeiro_nome=representante.first_name,
+        tipo=tipo,
+        beneficiario=pedido.beneficiario.nome,
+        codigo=pedido.caso.codigo,
+        titular=pedido.caso.titular.get_full_name(),
+    )
+    return Mensagem.objects.create(
+        caso=pedido.caso,
+        pedido=pedido,
+        tipo=Mensagem.Tipo.AVISO_REPRESENTANTE,
+        destinatario=representante,
+        nome_destinatario=representante.get_full_name(),
+        assunto=ASSUNTO_REPRESENTANTE,
+        corpo=corpo,
+    )

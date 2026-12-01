@@ -250,6 +250,39 @@ Limite conhecido: o protótipo não tem prazo para a pessoa de confiança
 responder. Uma pessoa que nunca responde deixa o pedido esperando, sem
 alerta. As regras fictícias não definem esse prazo.
 
+## Beneficiário menor e recebimento indireto
+
+Em dois casos a posição não vai direto para o beneficiário. Quem decide isso
+é o motor de regras, e o parecer cita o item.
+
+- **Menor de idade (item 7).** A posição fica com o representante legal, que
+  age em nome do beneficiário, e a única saída é a portabilidade. A
+  maioridade é a mais alta entre os dois países (item 6).
+- **Recebimento indireto (item 5).** Em Brisa, a posição fica com um
+  representante local, em nome do beneficiário. O adulto continua tendo
+  portabilidade e resgate.
+- **Sem representante, o pedido para em parecer.** O parecer sai com a
+  pendência "representante", citando a regra. Não é pendência de documento,
+  então o pedido não volta para a verificação.
+- **Quem cadastra é o assessor.** O cadastro do titular está congelado no
+  caso, então o representante é ligado ao pedido. O assessor escolhe um
+  perfil com o papel de representante e declara que conferiu o documento de
+  representação, que neste protótipo é simulado. Cada pedido tem no máximo um
+  representante cadastrado, e o registro não muda.
+- **O motor avalia de novo.** Logo depois do cadastro, o motor emite outro
+  parecer. Sem outra pendência, o pedido sai de "Em parecer" e entra no prazo
+  de contestação. Se ainda falta a revisão da analista, o pedido espera por
+  ela. A ordem entre o cadastro e a revisão não importa.
+- **Quem responde pelo pedido.** O representante cadastrado passa a responder
+  pelo pedido, recebe um aviso e pode escolher a saída. O beneficiário adulto
+  continua respondendo também.
+- **O que as telas dizem.** O parecer, a tela da escolha e a saída executada
+  mostram quem recebe, pelo nome, e a regra que exige isso.
+
+O cadastro está em `cartorio/representantes.py`. Os testes estão em
+`tests/test_representante.py`: os casos do Caio e da Clara de `casos/` passam
+pelo sistema inteiro, e o pedido da Clara chega ao prazo de contestação.
+
 ## Prova de vida e cancelamento
 
 Um caso aberto em nome de quem está vivo precisa parar. O cancelamento é a

@@ -13,9 +13,15 @@
     {% include "cartorio/_conta_resgate.html" with resgate=saida.contas.resgate %}
   {% else %}
     <p>
-      As <strong>{{ saida.contas.portabilidade.cotas }} cotas</strong> passam para o nome do beneficiário.
+      As <strong>{{ saida.contas.portabilidade.cotas }} cotas</strong>
+      {% if recebe.por_representante %}ficam com o representante, em nome do beneficiário.{% else %}passam para o nome do beneficiário.{% endif %}
       Na portabilidade não há penalidade, e nenhum valor é pago.
     </p>
+  {% endif %}
+  {# RF14: quem recebe a posição e a regra que diz isso. #}
+  {# RF14: who receives the position and the rule that says so. #}
+  {% if recebe %}
+    <p>Quem recebe: {{ recebe.texto }}. <span class="selo selo-contorno">{{ recebe.regra }}</span></p>
   {% endif %}
   <p>
     <span class="selo">SIMULADO: nenhuma cota e nenhum valor mudaram de mãos de verdade</span>

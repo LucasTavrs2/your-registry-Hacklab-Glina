@@ -48,6 +48,9 @@ LIQUIDAR_SAIDA = "liquidar_saida"
 # Prova de vida simulada do titular, feita antes de ele cancelar o próprio caso (ver cartorio/cancelamento.py).
 # The holder's simulated proof of life, done before they cancel their own case (see cartorio/cancelamento.py).
 PROVA_DE_VIDA = "prova_de_vida"
+# Cadastro do representante de um pedido, quando a regra exige um e o cadastro do titular não traz (ver cartorio/representantes.py).
+# Registration of a request's representative, when the rule requires one and the holder's registration has none (see cartorio/representantes.py).
+CADASTRAR_REPRESENTANTE = "cadastrar_representante"
 # Os dois eventos abaixo só existem em modo de demonstração (ver cartorio/relogio.py).
 # The two events below only exist in demo mode (see cartorio/relogio.py).
 ADIANTAR_RELOGIO = "adiantar_relogio"
@@ -61,6 +64,7 @@ EVENTOS = [
     (ACESSO_NEGADO, "Acesso negado"),
     (LIQUIDAR_SAIDA, "Liquidar a saída (simulado)"),
     (PROVA_DE_VIDA, "Fazer a prova de vida (simulada)"),
+    (CADASTRAR_REPRESENTANTE, "Cadastrar o representante do pedido"),
     (ADIANTAR_RELOGIO, "Adiantar o relógio de teste (simulado)"),
     (REINICIAR_DEMONSTRACAO, "Reiniciar a demonstração"),
 ]

@@ -367,6 +367,7 @@ class Mensagem(RegistroImutavel):
         AVISO_BENEFICIARIO = "aviso_beneficiario", "Aviso ao beneficiário"
         PEDIDO_CONFIRMACAO = "pedido_confirmacao", "Pedido de confirmação"
         CASO_CANCELADO = "caso_cancelado", "Aviso de caso cancelado"
+        AVISO_REPRESENTANTE = "aviso_representante", "Aviso ao representante cadastrado"
 
     caso = models.ForeignKey(Caso, on_delete=models.PROTECT, related_name="mensagens")
     pedido = models.ForeignKey(
@@ -558,6 +559,40 @@ class ProvaDeVida(RegistroImutavel):
 
     def __str__(self):
         return f"Prova de vida de {self.titular.get_full_name()} no {self.caso.codigo}"
+
+
+class RepresentanteDoPedido(RegistroImutavel):
+    """Representante cadastrado em um pedido, quando a regra exige um e o cadastro do titular não traz (RF14).
+
+    São dois casos: o recebimento indireto, em que a posição fica com um
+    representante local, e o beneficiário menor de idade indicado sem
+    representante legal. O cadastro do titular fica congelado no caso, então
+    o representante é ligado ao pedido. Quem cadastra é o assessor. Cada
+    pedido tem no máximo um, e o registro não muda depois de gravado.
+
+    Representative registered on a request, when the rule requires one and
+    the holder's registration has none (RF14).
+
+    There are two cases: indirect receipt, where the position stays with a
+    local representative, and an underage beneficiary named without a legal
+    representative. The holder's registration is frozen in the case, so the
+    representative is attached to the request. The advisor registers it. Each
+    request has at most one, and the record does not change once stored.
+    """
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="representante_cadastrado")
+    representante = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    # Citação da regra que exigiu o representante, como "BRI v1.0 item 5".
+    # Citation of the rule that required the representative, such as "BRI v1.0 item 5".
+    regra = models.CharField(max_length=60)
+    cadastrado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    registrado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.representante.get_full_name()} representa {self.pedido.beneficiario.nome}"
 
 
 def gerar_protocolo_da_saida():

@@ -166,6 +166,26 @@
               </div>
             {% endif %}
 
+            {# RF14: o representante cadastrado no pedido e o caminho para o assessor cadastrar quando falta. #}
+            {# RF14: the representative registered on the request and the way for the advisor to register one when missing. #}
+            {% if cartao.representante_cadastrado or cartao.pode_cadastrar_representante %}
+              <div class="cartao-parte">
+                {% if cartao.representante_cadastrado %}
+                  <p>
+                    <strong>Representante cadastrado:</strong>
+                    {{ cartao.representante_cadastrado.representante.get_full_name }},
+                    em <time class="num" datetime="{{ cartao.representante_cadastrado.registrado_em|date:'c' }}">{{ cartao.representante_cadastrado.registrado_em|date:"d/m/Y H:i" }}</time>{% if da_equipe %},
+                    por {{ cartao.representante_cadastrado.cadastrado_por.get_full_name }}{% endif %}.
+                    <span class="selo selo-contorno">{{ cartao.representante_cadastrado.regra }}</span>
+                  </p>
+                {% endif %}
+                {% if cartao.pode_cadastrar_representante %}
+                  <p>O parecer pede um representante para este pedido. Depois do cadastro, o motor de regras avalia de novo.</p>
+                  <a class="botao justo" href="{% url 'representante_cadastrar' caso.codigo cartao.pedido.pk %}">Cadastrar o representante</a>
+                {% endif %}
+              </div>
+            {% endif %}
+
             {% if cartao.revisoes or cartao.pode_revisar %}
               <div class="cartao-parte">
                 {% if cartao.revisoes %}
@@ -303,7 +323,7 @@
             {# RF11: the executed exit, with the calculation stored at execution time. #}
             {% if cartao.saida %}
               <div class="cartao-parte fundo-suave">
-                {% include "cartorio/_saida.html" with saida=cartao.saida %}
+                {% include "cartorio/_saida.html" with saida=cartao.saida recebe=cartao.recebe %}
               </div>
             {% endif %}
 

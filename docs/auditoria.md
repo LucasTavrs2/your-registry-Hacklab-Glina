@@ -20,6 +20,7 @@ hash está em `cartorio/trilha.py`, e a gravação e a verificação estão em
 | Liquidação simulada da saída escolhida: portabilidade ou resgate | Sistema |
 | Nova versão do cadastro de beneficiários, inclusive a que revoga uma indicação | Titular |
 | Prova de vida simulada do titular, antes de ele cancelar o próprio caso | Titular |
+| Cadastro do representante de um pedido, quando a regra exige um | Assessor |
 | Tentativa recusada por falta de permissão (ver [permissoes.md](permissoes.md)) | Quem tentou |
 | Relógio de teste adiantado, só em modo de demonstração (ver [estados.md](estados.md)) | Assessor ou analista |
 | Demonstração reiniciada, só em modo de demonstração | Quem reiniciou, ou o sistema quando foi um visitante sem perfil |

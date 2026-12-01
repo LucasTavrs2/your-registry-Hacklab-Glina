@@ -18,9 +18,11 @@ from django.db import transaction
 from cartorio import estados, papeis, relogio, trilha
 from cartorio.auditoria import registrar
 from cartorio.documentos import DOCUMENTOS, nome_do_documento
-from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RevisaoAnalista
+from cartorio.exigencias import exigencias_do_pedido
+from cartorio.models import Caso, Confirmacao, Parecer, Pedido, RepresentanteDoPedido, RevisaoAnalista
 from cartorio.pedidos import CondicaoNaoAtendida, executar
 from motor import avaliar, carregar_regras
+from motor.regras import citar
 
 TITULOS = {
     "aprova": "Aprovado",
@@ -39,6 +41,91 @@ PENDENCIAS = {
     "representante": "Falta um representante cadastrado para receber em nome do beneficiário.",
     "confirmacoes": "Faltam confirmações das pessoas de confiança.",
 }
+
+# RF14: os dois tipos de representante. O tipo sai do parecer: menor de idade ou recebimento indireto.
+# RF14: the two kinds of representative. The kind comes from the opinion: underage or indirect receipt.
+LEGAL = "legal"
+LOCAL = "local"
+
+NOMES_DO_REPRESENTANTE = {LEGAL: "representante legal", LOCAL: "representante local"}
+
+FALTA_REPRESENTANTE = {
+    LEGAL: (
+        "Falta o representante legal: o beneficiário é menor de idade e não age sozinho. "
+        "Procure o assessor, que faz o cadastro."
+    ),
+    LOCAL: (
+        "Falta o representante local: a regra do país exige recebimento indireto. "
+        "Procure o assessor, que faz o cadastro."
+    ),
+}
+
+
+def representante_do_pedido(pedido):
+    """Quem representa o beneficiário neste pedido, ou None.
+
+    Vale o representante legal do cadastro do titular. Sem ele, vale o
+    representante cadastrado no pedido pelo assessor (RF14).
+
+    Who represents the beneficiary on this request, or None.
+
+    The legal representative in the holder's registration counts. Without
+    one, the representative registered on the request by the advisor counts (RF14).
+    """
+    if pedido.beneficiario.representante_id:
+        return pedido.beneficiario.representante
+    cadastrado = RepresentanteDoPedido.objects.filter(pedido_id=pedido.pk).select_related("representante").first()
+    return cadastrado.representante if cadastrado else None
+
+
+def tipo_do_representante(parecer):
+    """Diz se o parecer trata de representante legal (menor) ou local (recebimento indireto), ou None.
+
+    Tells whether the opinion deals with a legal representative (underage) or a
+    local one (indirect receipt), or None.
+    """
+    exigencias = parecer.resultado.get("exigencias") if parecer else None
+    if not exigencias:
+        return None
+    return {"representante_legal": LEGAL, "indireto": LOCAL}.get(exigencias["recebimento"])
+
+
+def quem_recebe(pedido, parecer=None):
+    """Quem recebe a posição deste pedido e a regra que diz isso, para o parecer e as telas (RF14).
+
+    Devolve um dicionário com "texto", "regra" e "por_representante", ou None
+    enquanto não há parecer com as exigências. O motor decide o tipo de recebimento; aqui
+    entram só os nomes, que o motor não conhece.
+
+    Who receives this request's position and the rule that says so, for the opinion and the screens (RF14).
+
+    Returns a dict with "texto", "regra" and "por_representante", or None while
+    there is no opinion with the requirements. The engine decides the kind of receipt; only the
+    names, which the engine does not know, are added here.
+    """
+    parecer = parecer or ultimo_parecer(pedido)
+    tipo = tipo_do_representante(parecer)
+    exigencias = parecer.resultado.get("exigencias") if parecer else None
+    efetiva = exigencias_do_pedido(pedido)
+    if not exigencias or efetiva is None:
+        return None
+
+    beneficiario = pedido.beneficiario.nome
+    if tipo is None:
+        return {"texto": f"{beneficiario}, diretamente", "regra": citar(efetiva["recebimento"][1], "recebimento"),
+                "por_representante": False}
+    regra = (
+        citar(efetiva["menor_exige_representante"][1], "menor") if tipo == LEGAL
+        else citar(efetiva["recebimento"][1], "recebimento"))
+    representante = representante_do_pedido(pedido)
+    if representante is None:
+        return {"texto": f"um {NOMES_DO_REPRESENTANTE[tipo]} de {beneficiario}, ainda não cadastrado", "regra": regra,
+                "por_representante": True}
+    return {
+        "texto": f"{representante.get_full_name()}, {NOMES_DO_REPRESENTANTE[tipo]} de {beneficiario}",
+        "regra": regra,
+        "por_representante": True,
+    }
 
 
 def situacao_da_revisao(pedido):
@@ -68,6 +155,7 @@ def montar_caso(pedido, data_referencia):
     if posicao is None:
         return None
     beneficiario = pedido.beneficiario
+    representante = representante_do_pedido(pedido)
     confirmaram = Confirmacao.objects.filter(caso_id=pedido.caso_id, confirma=True)
     return {
         "caso_id": pedido.caso.codigo,
@@ -83,8 +171,7 @@ def montar_caso(pedido, data_referencia):
             "pais": beneficiario.pais,
             "percentual": float(beneficiario.percentual),
             "idade": beneficiario.idade_em(data_referencia),
-            "representante_id": (
-                f"USU-{beneficiario.representante_id}" if beneficiario.representante_id else None),
+            "representante_id": f"USU-{representante.pk}" if representante else None,
         },
         "documentos": list(pedido.documentos.values_list("tipo", flat=True)),
         "confirmacoes": [f"USU-{pessoa}" for pessoa in confirmaram.values_list("pessoa_id", flat=True)],
@@ -110,6 +197,25 @@ def aguarda_revisao(pedido):
     if pedido.estado != estados.EM_PARECER:
         return False
     return bool(_pendencias_de(ultimo_parecer(pedido), "revisao_analista"))
+
+
+def aguarda_representante(pedido):
+    """Diz se o pedido está em parecer esperando o cadastro de um representante (RF14).
+
+    Tells whether the request is at the opinion stage waiting for a representative to be registered (RF14).
+    """
+    if pedido.estado != estados.EM_PARECER:
+        return False
+    return bool(_pendencias_de(ultimo_parecer(pedido), "representante"))
+
+
+def pedidos_aguardando_representante():
+    """Pedidos que esperam o cadastro de um representante, para o painel do assessor.
+
+    Requests waiting for a representative to be registered, for the advisor's dashboard.
+    """
+    em_parecer = Pedido.objects.filter(estado=estados.EM_PARECER).select_related("caso", "beneficiario")
+    return [pedido for pedido in em_parecer if aguarda_representante(pedido)]
 
 
 def pedidos_aguardando_revisao():
@@ -245,10 +351,13 @@ def apresentar(parecer):
         return None
     resultado = parecer.resultado
 
+    tipo = tipo_do_representante(parecer)
     pendencias = []
     for pendencia in resultado.get("pendencias", []):
         if pendencia["tipo"] == "documento":
             texto = f"Falta apresentar: {nome_do_documento(pendencia['item']).lower()}."
+        elif pendencia["tipo"] == "representante" and tipo in FALTA_REPRESENTANTE:
+            texto = FALTA_REPRESENTANTE[tipo]
         else:
             texto = PENDENCIAS.get(pendencia["tipo"], pendencia["tipo"])
         pendencias.append({"texto": texto, "regra": pendencia["regra"]})
@@ -259,6 +368,9 @@ def apresentar(parecer):
             "prazo_contestacao_dias": exigencias["prazo_contestacao_dias"],
             "recebimento": RECEBIMENTOS.get(exigencias["recebimento"], exigencias["recebimento"]),
             "saidas": ", ".join(exigencias["saidas_permitidas"]) or "nenhuma",
+            # RF14: quem recebe, pelo nome, e a regra que exige isso.
+            # RF14: who receives, by name, and the rule that requires it.
+            "quem_recebe": quem_recebe(parecer.pedido, parecer),
         }
 
     return {
