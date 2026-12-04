@@ -34,7 +34,7 @@ continua dependendo de pessoas e de processo jurídico.
 ## Link público e vídeo
 
 - Link público: <https://your-registry-hacklab-glina.onrender.com>
-- Vídeo de demonstração (até 3 minutos): em breve.
+- Vídeo de demonstração (até 3 minutos), com legendas em português e em inglês: <https://youtu.be/k1vALlNPe48>
 
 Não é preciso criar conta nem instalar nada: a tela de entrada leva ao Portal
 de Sucessão (clientes e família) e ao Painel da Instituição (equipe), com

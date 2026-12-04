@@ -37,7 +37,7 @@ interface.
 ## Public link and video
 
 - Public link: <https://your-registry-hacklab-glina.onrender.com>
-- Demo video (up to 3 minutes): coming soon.
+- Demo video (up to 3 minutes), with Portuguese and English subtitles: <https://youtu.be/k1vALlNPe48>
 
 No account or installation is needed: the entry screen leads to the
 Succession Portal (clients and family) and to the Institution Panel (staff),
